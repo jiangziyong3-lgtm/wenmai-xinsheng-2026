@@ -20,10 +20,29 @@ const p={x:900,y:580},keys=new Set(),seen=new Set(),jobs=new Set(),flag={x:1510,
 let t=0,phase=0,paused=false,money=30,food=0,focus=null,target=null,notice='',until=0,ready=false,water=0,pours=0,saves=0,wave=-1,hit=false
 const labels=['关城闲行','赤旗集合','城头守御','战后回访','归营记事','七日之后'],limits=[900,1020,1440,1620,1800]
 const time=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')
-function say(s){meet.told=s;meet.toldEnd=performance.now()/1000+5}   // 底部那句话由下面的 encounter() 每帧拼好，再交给 scene.js 显示；留 5 秒真实时间（五分钟版也一样长）
-function closeBox(){box.hidden=true;focus=null}
+function say(s){meet.told=s;meet.toldEnd=performance.now()/1000+5}   // 底部正中那句话由下面的 encounter() 每帧写进 notice，再交给 scene.js 显示；留 5 秒真实时间（五分钟版也一样长）
+// 对话框的样子：打开时 0.25 秒从下方淡入、略微上移到位；收起时 0.2 秒往下淡出。
+// box.hidden 照旧是“对话框开着没有”（走路、镜头、Tab、底部提示都看它），收起时马上为真；
+// 淡出那 0.2 秒靠 style.display 把它留在画面上，inert 让它点不着、按钮拿不到焦点，淡完才真的不显示。
+// 先收起又马上打开（“再聊一句”这类按钮就是这样）时，停下淡出、直接换上新的话，不重新淡入。
+const boxRest='translate(-50%,0)',boxLow='translate(-50%,10px)'
+let boxFading=0   // 淡出用的 setTimeout 号；0 = 没在淡出
+function closeBox(){
+ const shown=!box.hidden;box.hidden=true;focus=null
+ if(!shown)return
+ box.inert=true;box.style.display='block'
+ box.style.transition='opacity .2s ease-in,transform .2s ease-in';box.style.opacity='0';box.style.transform=boxLow
+ clearTimeout(boxFading);boxFading=setTimeout(()=>{boxFading=0;box.style.display=''},200)
+}
+function openBox(){
+ const away=box.hidden&&!boxFading   // 本来不在画面上（不是正在淡出）
+ clearTimeout(boxFading);boxFading=0
+ box.hidden=false;box.inert=false;box.style.display=''
+ if(away){box.style.transition='none';box.style.opacity='0';box.style.transform=boxLow;void box.offsetWidth}   // 先摆到起点；读一下 offsetWidth，浏览器才从这里开始过渡
+ box.style.transition='opacity .25s ease-out,transform .25s ease-out';box.style.opacity='1';box.style.transform=boxRest
+}
 function panel(title,line,actions=[]){
- box.hidden=false;box.innerHTML='<b>'+title+'</b><br>'+line+'<br>'
+ openBox();box.innerHTML='<b>'+title+'</b><br>'+line+'<br>'
  for(const [label,fn] of [...actions,...(phase===5?[]:[['离开',closeBox]])]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closeBox();fn()};box.append(b)}
 }
 function request(n){
@@ -74,22 +93,28 @@ function interact(){
 //     对话框开着时再按方向键，或主人公离他超出 R_LEAVE（约 4.5 米），对话框就收起。只在闲行、战后（phase 0、3、4）自动搭话。
 // 地点：addScene({ x, y, r, once, when, onEnter })：主人公进到 (x, y) 半径 r 以内（给了 when 的还要 when() 为真）
 //     就调 onEnter；once 为真只触发一次。已挂两处：赤旗（集合时走到就报到）、井边（头一回来时提示怎么汲水）。
-// 底部提示：只放 say() 的话和头一回用得上的操作提示（几秒就收）。scene.js 照旧显示 notice；
-//     这里每帧把要显示的那句写进 notice，until 一直留在后头，所以它原来那几句“按 E”不会再出来。
+// 提示分两处：
+//     say() 的回话（“铜钱不够”“已报到”这类）照旧在底部正中：scene.js 显示 notice，这里每帧把那句写进 notice，
+//     until 一直留在后头，所以 scene.js 原来那几句“按 E”不会再出来。
+//     操作提示（开头那排按键；头一回到井边、墙段的汲水、泼水）是右下角一行小字 tipEl：开头那排走满 3 秒或出现满 8 秒就淡掉；
+//     汲水、泼水出几秒就淡掉，走开、做完也淡掉；对话框开着时先淡掉。
 // 汲水、泼水还是玩家亲手做：按 E，或在画面上单击一下（拖动转镜头不算）。
 const R_TALK=126,R_LEAVE=162,R_AWAY=192,SLOW=45,walkKeys=['w','a','s','d','arrowup','arrowdown']
-const meet={calm:new Set(),scenes:[],taught:new Set(),told:'',toldEnd:0,tip:{name:'走',text:'WASD 移动　Shift 跑　M 地图　I 行囊　Tab 事项',left:3},
+const meet={calm:new Set(),scenes:[],taught:new Set(),told:'',toldEnd:0,tip:{name:'走',text:'WASD 走 · Shift 跑 · Tab 事项',left:3,shown:0},
  talk:null,at:0,was:{x:p.x,y:p.y},v:0,hx:1,hy:0,idle:9,still:0,press:null}
 until=Infinity
+const tipEl=document.createElement('div')
+tipEl.style.cssText='position:fixed;right:3%;bottom:3%;font-size:13px;letter-spacing:1px;color:#b7cfba;background:#11191d73;padding:4px 12px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s'
+if(location.search!=='?model')document.body.append(tipEl)
 function addScene(s){const o=Object.assign({r:100,once:false},s,{inside:false,done:false});meet.scenes.push(o);return o}
 function actionHere(){   // 守城时脚下能做什么：'汲水'、'泼水'，或 ''
  if(phase!==2)return ''
  if(!water&&dist(p,well)<100)return '汲水'
  return water&&bays.some(x=>Math.abs(x-p.x)<140&&p.y<500)?'泼水':''
 }
-function teachOnce(name,text,sec){if(!meet.taught.has(name)){meet.taught.add(name);meet.tip={name,text,left:sec}}}
+function teachOnce(name,text,sec){if(!meet.taught.has(name)){meet.taught.add(name);meet.tip={name,text,left:sec,shown:0}}}
 addScene({x:flag.x,y:flag.y,r:100,once:true,when:()=>phase===1&&!ready&&t>=limits[0]+3,onEnter:()=>{register();if(!focus)closeBox()}})
-addScene({x:well.x,y:well.y,r:100,once:true,when:()=>phase===2&&!water,onEnter:()=>teachOnce('汲水','汲水：按 E，或单击画面',4)})
+addScene({x:well.x,y:well.y,r:100,once:true,when:()=>phase===2&&!water,onEnter:()=>teachOnce('汲水','汲水：按 E 或单击画面',4)})
 // 以后的情景照这样挂（“守关门”“巡关塞口”的内容还没定，先不写）：
 // addScene({ x: 900, y: 300, r: 120, once: true, when: () => phase === 0, onEnter: () => panel('标题', '这一段的话', [['按钮', () => {}]]) })
 function encounter(){   // advance() 每帧最后调一次（它传来的 dt 不用：五分钟版把那个放快了 6 倍）
@@ -115,22 +140,25 @@ function encounter(){   // advance() 每帧最后调一次（它传来的 dt 不
   for(const n of people){const d=dist(p,n);if(d<bd&&!m.calm.has(n)&&(d<1||((n.x-p.x)*m.hx+(n.y-p.y)*m.hy)/d>-.2)){best=n;bd=d}}
   if(best)request(best)
  }
- if(actionHere()==='泼水')teachOnce('泼水','泼水：按 E，或单击画面　·　提前两秒结冰',5)
+ if(actionHere()==='泼水')teachOnce('泼水','泼水：按 E 或单击画面 · 提前两秒结冰',5)
  let tip=''
  if(m.tip){
   const live=m.tip.name==='走'?phase===0:actionHere()===m.tip.name
-  if(live){tip=m.tip.text;if(m.tip.name!=='走'||m.v>15)m.tip.left-=dt}
-  if(!live||m.tip.left<=0)m.tip=null
+  if(live){tip=m.tip.text;m.tip.shown+=dt;if(m.tip.name!=='走'||m.v>15)m.tip.left-=dt}
+  if(!live||m.tip.left<=0||m.tip.shown>=8)m.tip=null
  }
- notice=[now<m.toldEnd?m.told:'',tip].filter(Boolean).join('　·　');until=Infinity
+ notice=now<m.toldEnd?m.told:'';until=Infinity
  $('hint').style.display=notice?'':'none'
+ const showTip=!!tip&&box.hidden,op=showTip?'1':'0'
+ if(showTip&&tipEl.textContent!==tip)tipEl.textContent=tip   // 淡出时字先留着，淡完为止
+ if(tipEl.style.opacity!==op){tipEl.style.transitionDuration=showTip?'.3s':'.8s';tipEl.style.opacity=op}
 }
 // ---- 事项：按 Tab 打开，再按收起（对话框开着时 Tab 留给对话框里的按钮换焦点，这里不接）----
 // 摆在左上角 HUD 下面。样子就是 index.html 里 aside 那一套（底色、边框、字色、字号照旧），这里只把它挪到 HUD 底下。
 // 上一行主线：这一阶段该做什么，带到下一个时刻的倒计时（五分钟版和右上角的钟一样除以 6）。
 // 下一行支线：老卒的家书（jobs：答应带信记“信托”，从军需吏那里取到记“信”，交还老卒记“信达”）。只有军令以前办得了；
 //     这件事在代码里没有铜钱报酬，送到以后写的是现成的那句“仔细收好了信”。
-// 顺带记 hurt（结算页“同袍受了伤”那句）：守城时每架云梯落下的那一下，冰没冻住、是同袍推下去的，就记一次。
+// 顺带记 hurt（结算页“同袍受了伤”那句）：守城时每架云梯落下的那一下，冰没冻住、靠同袍出手掀下去的，就记一次。
 const ledger={el:document.createElement('aside'),open:false,html:'',wave:-1,saves:0,hurt:0}
 ledger.el.hidden=true
 if(location.search!=='?model')document.body.append(ledger.el)
@@ -167,7 +195,7 @@ function advance(dt){
  if(phase===4)say('去找小旗报平安，或继续回访街坊。')
  if(phase===5){
  // 结算页（map/settle.js）用：ate 吃过面；late 军令后没去赤旗报到、是传令兵带上城头的（ready 只在集合那段会变）；
- // jobs 办过的事；hurt 冰没冻住、靠同袍推梯的次数（上面“事项”那段记的）
+ // jobs 办过的事；hurt 冰没冻住、靠同袍出手的次数（上面“事项”那段记的）
  const summary={contacts:seen.size,pours,saves,ate:food>0,late:!ready,jobs:[...jobs],hurt:ledger.hurt}
  panel('七日之后 · 居庸关','《明史·罗通传》记载罗通汲水灌城，敌军七日后退走。<br>本局演绎 · 相识 '+seen.size+' 人，送水 '+pours+' 次，护墙 '+saves+' 次。'+(jobs.has('救治')?'老卒的伤口已包扎。':''),[['重游',()=>location.reload()]])
  if(parent!==window)parent.postMessage({type:'finishEvent',summary},self.origin==='null'?'*':location.origin)
