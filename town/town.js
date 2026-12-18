@@ -142,7 +142,8 @@ function ledgerTick(){   // encounter() 每帧一开头调；Tab 开关时也调
  const main=['军令之前：去关市走走',ready?'已报到，等候出战':'去赤旗下集合','汲水护墙，守到敌退','敌退了，回街上看看故人','去找'+people[3].name+'报平安'][phase]
  const old=people[4].name+'的家书',camp='西南'+houses[4].name,done=jobs.has('信达')||phase>0
  const side=jobs.has('信达')?old+' · 已送到，他仔细收好了信':phase>0?old+' · 没来得及送':jobs.has('信')?old+'：带回'+camp+'交给他':jobs.has('信托')?old+'：去西北'+houses[0].name+'找'+people[0].name+'取信':old+'：去'+camp+'找他'
- const html='<small>主线</small>　'+main+' · '+clock+'<br>'+(done?'<small>支线　'+side+'</small>':'<small>支线</small>　'+side)
+ const mh=typeof marchHint==='function'?marchHint():''   // 五分钟版里 Codex 的“G 随队”提示，接在主线后面（普通版是空的）
+ const html='<small>主线</small>　'+main+' · '+clock+(mh?'　<small>'+mh+'</small>':'')+'<br>'+(done?'<small>支线　'+side+'</small>':'<small>支线</small>　'+side)
  if(html!==ledger.html)el.innerHTML=ledger.html=html
  const h=$('hud').getBoundingClientRect(),top=Math.round(h.bottom+h.top)+'px'   // 和 HUD 隔开的距离 = HUD 离屏幕顶边的距离
  if(el.style.top!==top)el.style.top=top
