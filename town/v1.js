@@ -34,6 +34,50 @@ root.userData.fade=alpha=>{
   m.opacity=alpha
  }
 }
+// Correct the shield stance around the hips. Aim the two arm chains in character
+// space from the opposite leg's stride, preserving the original wrist and finger rig.
+const joint=name=>model.getObjectByName(name)
+const hips=joint('Hips'),leftHip=joint('LeftUpLeg'),rightHip=joint('RightUpLeg')
+const limbs=['Left','Right'].map((side,i)=>({
+ upper:joint(side+'Arm'),lower:joint(side+'ForeArm'),hand:joint(side+'Hand'),
+ thigh:joint(side+'UpLeg'),shin:joint(side+'Leg'),foot:joint(side+'Foot'),sign:i?-1:1
+}))
+const scratch=new T.Vector3(),direction=new T.Vector3(),qFix=new T.Quaternion()
+const axisY=new T.Vector3(0,1,0),baseRotation=model.quaternion.clone(),hipLocal=new T.Vector3()
+function pointBone(bone,child,x,y,z){
+ const local=scratch.set(x,y,z).applyAxisAngle(axisY,root.rotation.y)
+ const parentRotation=bone.parent.getWorldQuaternion(qFix).invert()
+ local.applyQuaternion(parentRotation).normalize()
+ direction.copy(child.position).normalize().applyQuaternion(bone.quaternion)
+ bone.quaternion.premultiply(qFix.setFromUnitVectors(direction,local))
+}
+const beforePose=new T.Quaternion(),footWorld=new T.Quaternion()
+function naturalPose(walk,run){
+ model.quaternion.copy(baseRotation)
+ model.position.x=0;model.position.z=0
+ const hipSpan=scratch.copy(leftHip.position).sub(rightHip.position).applyQuaternion(hips.quaternion)
+ const turn=Math.atan2(hipSpan.z,hipSpan.x)*(1-.86*walk)
+ model.quaternion.premultiply(qFix.setFromAxisAngle(axisY,turn))
+ hipLocal.copy(hips.position).multiply(model.scale).applyQuaternion(model.quaternion)
+ model.position.x=-hipLocal.x;model.position.z=-hipLocal.z;model.position.y=-bounds.min.y*s+3.8*(1-walk)
+ for(const a of limbs){
+  if(walk<1){
+   a.foot.getWorldQuaternion(footWorld)
+   beforePose.copy(a.thigh.quaternion)
+   pointBone(a.thigh,a.shin,.11*a.sign,-1,.14+.05*a.sign)
+   a.thigh.quaternion.slerp(beforePose,walk)
+   beforePose.copy(a.shin.quaternion)
+   pointBone(a.shin,a.foot,.055*a.sign,-1,-.14+.05*a.sign)
+   a.shin.quaternion.slerp(beforePose,walk)
+   a.foot.quaternion.copy(a.shin.getWorldQuaternion(qFix).invert().multiply(footWorld))
+  }
+  const leg=root.worldToLocal(a.foot.getWorldPosition(scratch)).z
+  const swing=clamp(-leg*.053,-.86,.86)*walk
+  const load=phase===2&&water&&a.sign<0
+  pointBone(a.upper,a.lower,a.sign*(load?.32:.14),-1,load?.08:swing-.12-.23*run)
+  pointBone(a.lower,a.hand,a.sign*.045,-1,load?.24:swing+.21+run*.91)
+ }
+}
 actor.pose=(_,moving)=>{
  const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now
  // Drive blend weights from actual ground speed, including deceleration and collisions.
@@ -50,14 +94,15 @@ actor.pose=(_,moving)=>{
  actions[2].timeScale=sprint*cadence
  const dtActive=paused||document.hidden?0:dt
  mixer.update(dtActive)
+ naturalPose(walk,run)
  footfalls(v)
 }
 window.guardReady={size,s}
 const panorama=new T.TextureLoader().load('mountains.jpg')
 panorama.wrapS=T.MirroredRepeatWrapping
-panorama.repeat.set(6,2.76)
-panorama.offset.y=-.88
-const backdrop=new T.Mesh(new T.CylinderGeometry(15500,15500,32000,96,1,true),new T.MeshBasicMaterial({map:panorama,side:T.BackSide,fog:false,color:0xd1d6d9,depthWrite:false}))
+panorama.repeat.set(6,8.28)
+panorama.offset.y=-3.64
+const backdrop=new T.Mesh(new T.CylinderGeometry(15500,15500,96000,96,1,true),new T.MeshBasicMaterial({map:panorama,side:T.BackSide,fog:false,color:0xd1d6d9,depthWrite:false}))
 backdrop.renderOrder=-10
 backdrop.onBeforeRender=()=>{backdrop.position.set(cam.position.x,cam.position.y+800,cam.position.z)}
 backdrop.frustumCulled=false

@@ -62,9 +62,12 @@ function interact(){
  let i=bays.findIndex(x=>Math.abs(x-p.x)<140&&p.y<500)
  if(i<0)return say('走到井边或城垛旁')
  if(!water)return say('先去南侧水井汲水')
- water=0;pours++;ice[i]=t+28;say('水正沿墙面冻结');return
+ water=0;pours++
+ if(ice[i]<=t){frostAt[i]=t+2*battleRate}
+ ice[i]=t+28*battleRate
+ say(i===attack()?'水正沿墙面冻结':'已浇第 '+(i+1)+' 段，敌梯在第 '+(attack()+1)+' 段');return
  }
- if(phase===1&&dist(p,flag)<100&&!target)return register()
+ if(phase===1&&dist(p,flag)<100)return ready?say('已报到，等候军令。'):register()
  if(target)request(target)
 }
 // ---- 走到跟前、走到地点就自动触发（12-18 晚改：不再靠按 E 交谈；E 留着当备用）----
@@ -113,7 +116,7 @@ function encounter(){   // advance() 每帧最后调一次（它传来的 dt 不
  else if((phase===0||phase>=3)&&m.still>.12&&m.idle<1.5){
   let best=null,bd=R_TALK
   for(const n of people){const d=dist(p,n);if(d<bd&&!m.calm.has(n)&&(d<1||((n.x-p.x)*m.hx+(n.y-p.y)*m.hy)/d>-.2)){best=n;bd=d}}
-  if(best)request(best)
+  if(best&&!(phase===1&&dist(p,flag)<100))request(best)
  }
  if(actionHere()==='泼水')teachOnce('泼水','泼水：按 E，或单击画面　·　提前两秒结冰',5)
  let tip=''
@@ -156,6 +159,9 @@ addEventListener('keydown',e=>{
 })
 c.addEventListener('pointerdown',e=>meet.press={x:e.clientX,y:e.clientY})
 c.addEventListener('click',e=>{const q=meet.press;if(q&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<6&&actionHere())interact()})
+const battleRate=new URLSearchParams(location.search).get('pace')==='demo'?6:1
+const waveDuration=battleRate===6?84:20,frostAt=Array(5).fill(Infinity)
+function impactIn(){return (waveDuration-(battleRate===6?6:3)-(t-1020)%waveDuration)/battleRate}
 function advance(dt){
  if(paused||document.hidden||phase===5)return
  t=Math.min(1800,t+dt)
@@ -172,8 +178,8 @@ function advance(dt){
  panel('七日之后 · 居庸关','《明史·罗通传》记载罗通汲水灌城，敌军七日后退走。<br>本局演绎 · 相识 '+seen.size+' 人，送水 '+pours+' 次，护墙 '+saves+' 次。'+(jobs.has('救治')?'老卒的伤口已包扎。':''),[['重游',()=>location.reload()]])
  if(parent!==window)parent.postMessage({type:'finishEvent',summary},self.origin==='null'?'*':location.origin)
  }}
- if(phase===2){let w=Math.floor((t-1020)/20);if(w!==wave){wave=w;hit=false}
- if(!hit&&(t-1020)%20>=17){hit=true;if(ice[attack()]>t&&ice[attack()]<=t+26){saves++;say('冰面已成，云梯滑落！')}else say('同袍赶来帮你推下云梯')}}
+ if(phase===2){let w=Math.floor((t-1020)/waveDuration);if(w!==wave){wave=w;hit=false}
+ if(!hit&&impactIn()<=0){hit=true;if(ice[attack()]>t&&frostAt[attack()]<=t){saves++;say('冰面已成，云梯滑落！')}else say('同袍赶来帮你推下云梯')}}
  encounter(dt)
 }
 function attack(){return (wave*3+2+Math.floor(wave/5))%5}

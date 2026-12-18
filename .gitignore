@@ -11,3 +11,4 @@ tools/.cache/
 __pycache__/
 *.pyc
 /tools/**/*.log
+/dist/居庸七日-Windows-x64.zip
