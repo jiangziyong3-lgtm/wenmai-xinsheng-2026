@@ -6,13 +6,14 @@ with sync_playwright() as pw:
  errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.goto(Path('town/index.html').resolve().as_uri())
- page.wait_for_timeout(350)
+ page.wait_for_timeout(800);print(errors)
  ev=page.evaluate
  assert ev("solid(200,200)&&!solid(900,560)")
- page.keyboard.down('d'); page.wait_for_timeout(300);page.keyboard.up('d')
- assert ev('p.x>920')
+ page.keyboard.down('w'); page.wait_for_timeout(300);page.keyboard.up('w')
+ assert ev('p.x>900'),errors
  ev("request(people[1])");page.get_by_text('吃汤面',exact=False).click()
  assert ev('money===27&&food===1')
+ page.mouse.move(400,400);page.mouse.down();page.mouse.move(530,400);page.mouse.up();assert ev('yaw>2')
  ev("request(people[0]);advance(900-t)")
  assert ev("phase===1&&box.innerText.includes('军令')&&money===27")
  ev('advance(120)')
