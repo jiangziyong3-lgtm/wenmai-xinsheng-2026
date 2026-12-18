@@ -44,6 +44,14 @@ const TOWN_EXCLUDE = {
   'town/talk.jpg': '排错用的截图',
   'town/turn.jpg': '排错用的截图（三视渲染）',
   'town/defense.jpg': '排错用的截图',
+  // 5251cfa 起多出来的、这一版运行时不加载的（release 检查里“包里有、这一遍没加载”列出来的）
+  'town/characters/ming_guard.blend': '守卒的 Blender 源文件（制作用）',
+  'town/characters/ming_guard.glb': '守卒模型导出（index.html 没有加载 GLTFLoader，游戏不读它）',
+  'town/characters/preview.png': '模型预览图',
+  'town/lineup.jpg': '排错用的截图（20 人排查图）',
+  'town/map.jpg': '排错用的截图',
+  'town/platform.jpg': '排错用的截图（云台）',
+  'town/vendor/GLTFLoader.js': 'index.html 没有引用；以后关城真要读 .glb 时，检查会报“加载失败”，再从这里去掉',
 };
 
 // ---------- 小工具 ----------

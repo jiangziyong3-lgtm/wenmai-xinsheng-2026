@@ -173,7 +173,8 @@ export async function checkFolder(dir, { mode, title, shots = null }) {
     } catch (e) { check(false, '3 关城打开了（状态 event）', e.message + '；问题：' + J(problemsNow())); return finish(); }
     const openSec = (Date.now() - t0) / 1000;
     check(true, `3 关城打开了（状态 event，从点“入关”到露出来 ${openSec.toFixed(1)} 秒）`);
-    if (openSec > 10) info('超过 10 秒：玩家会先在幕布上看到“关城没有打开”，等它加载完再进去（map/host.js 的 timeoutMs）');
+    if (openSec > 60) info('超过 60 秒：玩家会先在幕布上看到“关城没有打开”，等它加载完再进去（map/host.js 的 timeoutMs）');
+    else if (openSec > 10) info('超过 10 秒：幕布上要等这么久（不报错；map/host.js 等到 60 秒）');
     let townOk = false;
     try {
       await b.waitFor(`(() => { let r = false; try { r = typeof advance === 'function' && !!renderer && typeof draw === 'function'; } catch (e) {} return r; })()`,
