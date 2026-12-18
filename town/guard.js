@@ -45,7 +45,22 @@ function guard(n,id){
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(tex,2));geo.setAttribute("profile",new T.Float32BufferAttribute(profile,3));geo.setIndex(indices);geo.computeVertexNormals();guardMeshes.set(hash,geo)
  }
- const mesh=new T.Mesh(guardMeshes.get(hash),shell);if(fit)fit.dress(mesh,origin,mode);parent.add(mesh);return mesh
+ const mesh=new T.Mesh(guardMeshes.get(hash),shell);if(fit)fit.dress(mesh,origin,mode)
+ // Keep the tailored UVs and all vertical seams. Distant figures share vertex buffers.
+ if(id>=0&&segments>=16){
+  const coarse=new T.BufferGeometry(),idx=[]
+  for(const [name,attr] of Object.entries(mesh.geometry.attributes))coarse.setAttribute(name,attr)
+  for(let side=0;side<2;side++)for(let row=1;row<rows.length;row++){
+   const base=(side*rows.length+row)*(segments+1)
+   for(let k=0;k<segments;k+=3){
+    const a=base+k,b=base+Math.min(k+3,segments),c=a-segments-1,d=b-segments-1
+    idx.push(...(side?[c,d,b,c,b,a]:[c,b,d,c,a,b]))
+   }
+  }
+  coarse.setIndex(idx)
+  ;(r.userData.lods??=[]).push({mesh,full:mesh.geometry,coarse})
+ }
+ parent.add(mesh);return mesh
  }
  const torso=[0,418,0],head=[0,155,0]
  form(body,torso,[[158,45,37],[174,88,55],[191,106,62],[217,103,73],[244,94,79],[271,90,82],[302,88,79],[342,86,74],[369,87,75],[387,89,72],[406,83,72],[433,85,73],[445,86,73]],.017)

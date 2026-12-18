@@ -104,7 +104,10 @@ function setupRadar(){
     if(big)pathRR(1.5,1.5,cw-3,cw-3,17);else{ctx.beginPath();ctx.arc(R,R,R-2,0,TAU);}
     ctx.stroke();
   }
-  const frame=()=>{
+  let nextPaint=0
+  const frame=(now)=>{
+    if(now<nextPaint){requestAnimationFrame(frame);return}
+    nextPaint=now+1000/24
     if(typeof phase!=='undefined'&&phase===2){if(cv.style.display!=='none')cv.style.display='none';requestAnimationFrame(frame);return;}
     if(cv.style.display==='none'){cv.style.display='block';lastKey='';}
     if(!geo&&typeof roadX==='function'&&typeof riverX==='function')buildGeo();

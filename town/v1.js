@@ -11,7 +11,9 @@ const actions=motions.map(m=>{
  }
  return mixer.clipAction(clip)
 })
-let current=actions[0].play(),last=performance.now()
+let last=performance.now()
+actions.forEach((a,i)=>a.setEffectiveWeight(i?0:1).play())
+const stride=actions[1].getClip().duration, sprint=actions[2].getClip().duration
 mixer.update(.1)
 model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;for(const m of [].concat(o.material)){if(m.map)m.map.colorSpace='srgb';m.shininess=7}}})
 model.updateMatrixWorld(true)
@@ -25,9 +27,20 @@ root.children.forEach(c=>c.visible=false)
 root.add(model)
 actor.pose=(_,moving)=>{
  const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now
- const next=actions[moving>.12?(keys.has('ShiftLeft')||keys.has('shift')?2:1):0]
- if(next!==current){current.fadeOut(.17);next.reset().fadeIn(.17).play();current=next}
- mixer.update(dt)
+ // Drive blend weights from actual ground speed, including deceleration and collisions.
+ const v=Math.max(0,gait.actual)
+ const walk=T.MathUtils.smoothstep(v,1,24)
+ const run=T.MathUtils.smoothstep(v,56,108)
+ actions[0].setEffectiveWeight(1-walk)
+ actions[1].setEffectiveWeight(walk-run)
+ actions[2].setEffectiveWeight(run)
+ // Median planted-foot travel sampled from the two clips at the fitted scale.
+ const distance=(1-run)*44.47*stride+run*109.99*sprint
+ const cadence=Math.max(v,16)/distance
+ actions[1].timeScale=stride*cadence
+ actions[2].timeScale=sprint*cadence
+ const dtActive=paused||document.hidden?0:dt
+ mixer.update(dtActive)
 }
 window.guardReady={size,s}
 const panorama=new T.TextureLoader().load('mountains.jpg')
