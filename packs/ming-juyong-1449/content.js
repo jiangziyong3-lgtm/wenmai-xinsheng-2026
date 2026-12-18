@@ -12,8 +12,8 @@ SH.registerContent('ming-juyong-1449', {
   role: '守关士卒',
   minutes: 30,
   // 事件卡上的入口（map/app.js 读）：ready 不是 true 的不显示；query 接在关城网址的最后。
-  // “五分钟版”等关城支持 ?pace=demo（Issue #4 第 1 条）以后再改成 ready: true。
-  entries: [{ label: '入关', ready: true }, { label: '五分钟版', query: 'pace=demo', ready: false }],
+  // 五分钟版由关城本地时钟推进。
+  entries: [{ label: '入关', ready: true }, { label: '五分钟版', query: 'pace=demo', ready: true }],
   sources: [
     {
       title: '《明史》卷一百六十 · 罗通传',

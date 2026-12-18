@@ -128,7 +128,7 @@ function advance(dt){
  while(t>=limits[phase]){
  phase++;closeBox();keys.clear()
  if(phase===1)panel('军令 · 全城集合','各队听令，速往东街赤旗下集合！两分钟后开战。')
- if(phase===2){yaw=0;Object.assign(p,well);say(ready?'随队抵达城头':'传令兵带你赶上了队伍')}
+ if(phase===2){yaw=0;Object.assign(p,{x:well.x-65,y:well.y});say(ready?'随队抵达城头':'传令兵带你赶上了队伍')}
  if(phase===3){yaw=Math.PI/2;Object.assign(p,{x:900,y:580});say('第七日 · 敌退。回街上看看故人吧。')}
  if(phase===4)say('去找小旗报平安，或继续回访街坊。')
  if(phase===5){
@@ -179,7 +179,7 @@ function move(dt){
  })
  for(let axis of ['x','y']){
  let q={...p};q[axis]+=speed*(axis==='x'?dx:dy);q.x=clamp(q.x,phase===2?25:-18000,phase===2?1775:16000);q.y=clamp(q.y,phase===2?360:-14500,phase===2?850:15500)
- if(solid(q.x,q.y))continue
+ if(solid(q.x,q.y)||(phase===2&&dist(q,well)<47))continue
  if(phase!==2&&people.some(n=>{if(dist(q,n)>=38||dist(q,n)>=dist(p,n))return false
  let side=axis==='x'?'y':'x',v=n[side]+(n[side]>=p[side]?1:-1)*dt*55
  let a={...n,[side]:v};if(!solid(a.x,a.y)&&v>30&&v<(side==='x'?1770:1070))n[side]=v
@@ -193,5 +193,6 @@ onkeyup=e=>keys.delete(e.key.toLowerCase())
 onblur=()=>keys.clear()
 let last=performance.now()
 document.onvisibilitychange=()=>{last=performance.now();keys.clear()}
-function frame(now){let dt=Math.max(0,(now-last)/1000);last=now;advance(dt);move(Math.min(dt,.045));draw();requestAnimationFrame(frame)}
+const demoPace=new URLSearchParams(location.search).get('pace')==='demo'
+function frame(now){let dt=Math.max(0,(now-last)/1000);last=now;advance(dt*(demoPace?6:1));move(Math.min(dt,.045));draw();requestAnimationFrame(frame)}
 // Start after scene initialization

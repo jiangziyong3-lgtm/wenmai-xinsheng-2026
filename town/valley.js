@@ -114,11 +114,34 @@ function landscape(){
  part(r,0,47,122,58,94,8,wood)
  for(let x of [-95,95]){part(r,x,65,122,62,52,6,0x231e1c);for(let k=-3;k<=3;k++)part(r,x+8*k,65,127,3,53,4,wood)}
  }}
+ // Crossed cutouts share a single material and are batched by scene.js.
+ let forestSeed=47
+ const forestRand=()=>((forestSeed=forestSeed*16807%2147483647)/2147483647)
+ const sheet=document.createElement('canvas');sheet.width=384;sheet.height=640
+ const brush=sheet.getContext('2d')
+ function twig(x,y,u,v,width,color){
+  brush.lineWidth=width;brush.strokeStyle=color;brush.beginPath();brush.moveTo(x,y);brush.lineTo(u,v);brush.stroke()
+ }
+ twig(192,635,192,20,9,'#463c31')
+ for(let i=0;i<135;i++){
+  const f=forestRand(),y=23+f*488,side=i%2?1:-1,len=side*(8+f*161)*(.42+forestRand()*.58)
+  const sag=12+f*47,tone=['#23342f','#2c3e35','#394c42','#415047'][i%4]
+  twig(192,y,192+len,y+sag,3,tone)
+  for(let j=0;j<38;j++){
+   const t=forestRand(),x=192+len*t,v=y+sag*t+forestRand()*11
+   twig(x,v,x+side*(4+forestRand()*19),v-forestRand()*(18+27*f),2+forestRand()*3,tone)
+  }
+ }
+ const pineGeo=new T.PlaneGeometry(1,1),pineMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(sheet),side:T.DoubleSide,alphaTest:.32})
  for(let j=0;j<480;j++){
  const x=(rand()-.51)*32500,z=rand()*21600-10300
  if(x>-1800&&x<6100)continue
- const h=groundY(x,z);part(street,x,h+100,z,14,210,14,wood,round)
- for(let a=0;a<3;a++)part(street,x,h+148+a*48,z,126-24*a,110,126-24*a,0x35443d,cone)
+ const h=groundY(x,z),height=170+110*forestRand()
+ for(let k=0;k<2;k++){
+  const pine=new T.Mesh(pineGeo,pineMat)
+  pine.scale.set(height*.63,height,1);pine.position.set(x,h+height*.44,z)
+  pine.rotation.y=j*2.39+k*Math.PI/2;street.add(pine)
+ }
  }
  // 出生点：关城摆好以后放到 SPAWN_GATE 正前方；scene.js 跑完再把镜头转向城门（yaw 是 scene.js 里的，那时才有）
  const s=window.YONG_GATE.spawn;p.x=s.x;p.y=s.z

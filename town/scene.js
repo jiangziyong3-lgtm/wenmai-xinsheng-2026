@@ -94,9 +94,24 @@ const deck=part(battle,900,0,575,2000,1,760,0x798082);deck.material=surface(2,13
 const ladder=group(battle,0,0,260)
 for(let a of [-18,18])part(ladder,a,56,0,5,150,5,wood)
 for(let i=0;i<9;i++)part(ladder,0,i*15,0,41,4,5,gold)
-part(battle,900,14,735,65,27,65,0x635b52,round);part(battle,900,28,735,52,2,52,0x497789,round)
+const cistern=group(battle,900,0,735)
+for(let row=0;row<4;row++)for(let j=0;j<16;j++){
+ const a=(j+row%2*.5)*Math.PI/8,r=row===3?30:29
+ const stone=part(cistern,Math.sin(a)*r,4+row*8,Math.cos(a)*r,11.6,7.7,row===3?11:8,0x847c6c)
+ stone.rotation.y=a;stone.material=surface(0,.22,.17,0xaba191)
+}
+part(cistern,0,21,0,52,1,52,0x344950,round)
+for(const side of [-1,1]){
+ part(cistern,0,44,side*33,5,88,5,0x493223)
+ for(const h of [36,76,80])part(cistern,0,h,side*33,5.6,2,5.6,0x231e19)
+}
+part(cistern,0,85,0,7,7,78,0x503522)
+part(cistern,0,66,0,9,84,9,0x664a32,round).rotation.x=Math.PI/2
+part(cistern,0,44,0,1,45,1,0x9d8157,round)
+for(let j=-5;j<=5;j++)part(cistern,0,66,j*1.3,10,1.1,10,0x94734b,round).rotation.x=Math.PI/2
+
 const marker=label(battle,'敌梯',0,142,300,76)
-let yaw=Math.PI/2,pitch=.17,drag=false
+let yaw=Math.PI/2,pitch=-.028,drag=false
 c.onpointerdown=e=>{drag=true;c.setPointerCapture(e.pointerId)}
 c.onpointerup=c.onpointercancel=()=>drag=false
 c.onpointermove=e=>{if(drag&&!paused){yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,-.1,.85);camRig.lastDrag=performance.now()/1000}}
@@ -167,15 +182,15 @@ function draw(){
  R.x=spring(R.x,p.x,R,'vx',.11,dt);R.z=spring(R.z,p.y,R,'vz',.11,dt);R.y=spring(R.y,ground,R,'vy',.18,dt)
  // 走动时慢慢转回人物身后：横着走转得最快，朝镜头走不转
  if(!talkNow&&!drag&&clock-R.lastDrag>1&&R.intro>=3&&gait.actual>20)yaw+=Math.sin(angleGap(Math.PI-gait.face,yaw))*.6*Math.min(1.7,gait.actual/138)*dt
- let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=102
- for(let i=8;i<=102;i+=4){
+ let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=166
+ for(let i=8;i<=166;i+=4){
  let x=R.x-sx*i,z=R.z-sz*i
  if(!fight&&inHouse(x,z)){radius=Math.max(8,i-6);break}
  }
  R.radius=radius<R.radius?radius:R.radius+(radius-R.radius)*(1-Math.exp(-2.5*dt));radius=R.radius
  const F=R.F;F.pos.set(R.x-sx*radius,R.y+53+radius*Math.tan(pitch),R.z-sz*radius)
  if(!fight)F.pos.y=Math.max(F.pos.y,groundY(F.pos.x,F.pos.z)+10)
- F.look.set(R.x+sx*54,R.y+51-54*Math.tan(pitch),R.z+sz*54)
+ F.look.set(R.x+sx*54,R.y+46-54*Math.tan(pitch),R.z+sz*54)
  // 对话：约 0.6 秒过渡到过肩镜头（站在离当前镜头近的那一侧肩后，房子挡住就换一侧），说完再回来
  if(talkNow){
  if(R.open!==focus){R.open=focus;const ux=focus.x-p.x,uz=focus.y-p.y;R.side=(cam.position.x-p.x)*-uz+(cam.position.z-p.y)*ux>=0?1:-1
@@ -199,8 +214,8 @@ function draw(){
  if(intro>0&&intro<1){cam.position.copy(F.pos);cam.lookAt(F.look);R.q.slerp(cam.quaternion,1-intro);R.v.lerpVectors(F.pos,R.O.pos,intro)}else R.v.copy(base.pos)
  if(w>0){cam.position.copy(R.D.pos);cam.lookAt(R.D.look);R.q2.copy(cam.quaternion);R.q.slerp(R.q2,w);R.v.lerp(R.D.pos,w)}
  cam.position.copy(R.v);cam.quaternion.copy(R.q)
- const fov=58-16*w-6*intro;if(Math.abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
- cast[0].r.visible=Math.hypot(cam.position.x-p.x,cam.position.z-p.y)>16||cam.position.y>ground+80
+ const fov=62-20*w-10*intro;if(Math.abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
+ cast[0].r.visible=w<.18&&(Math.hypot(cam.position.x-p.x,cam.position.z-p.y)>42||cam.position.y>ground+80)
  if(fight){
  walls3.forEach((o,i)=>o.material.color.set(ice[i]>t?0xbdeaff:0x9e9e9e))
  marker.position.x=ladder.position.x=bays[attack()];ladder.rotation.z=hit?1.4:0;marker.visible=!hit
@@ -211,7 +226,7 @@ function draw(){
  let arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
  $('hud').innerHTML='<small>居 庸 七 日　 /　 '+labels[phase]+'</small><br>'+(fight?(water?'送水至第 '+(attack()+1)+' 段':'井边汲水')+' '+arrow+'　护墙 '+saves:phase===1?'赤旗 '+arrow+'　'+(ready?'已报到':'集合'):money+' 文　相识 '+seen.size+' 人')
  $('hint').textContent=t<until?notice:fight?'E 汲水 / 泼水　·　提前两秒结冰':target?'E 交谈 · '+target.name:phase===1?'东街赤旗 · E 报到':'WASD 移动　M 地图　Shift 跑　E 互动　I 行囊'
- $('clock').textContent=time(t)+' / 30:00　'+(paused?'继续':'暂停')
+ $('clock').textContent=(demoPace?time(t/6)+' / 05:00':time(t)+' / 30:00　')+(paused?'继续':'暂停')
 }
 if(location.search!=='?model')requestAnimationFrame(frame)
 if(location.search==='?model'){
