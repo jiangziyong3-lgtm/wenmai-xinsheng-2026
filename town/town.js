@@ -31,8 +31,8 @@ function request(n){
  let a=[],line=phase>=3?n.end:n.day
  const act=(title,fn)=>a.push([title,()=>{fn();if(!box.hidden&&!focus)focus=n}])   // 接着往下说（再聊一句等）时，镜头仍对着这个人
  const buy=(title,cost,fn)=>act(title,()=>{if(money<cost)return say('铜钱不够');money-=cost;fn()})
- if(phase===1){line='赤旗为号，速来集合！东街旗下点名。';if(n===people[3]||dist(p,flag)<100)act('报到',register)}   // “赤旗为号，速来集合！”是 Codex 用 DeepSeek 生成的备选句（#3 04:51），记进 AI 使用清单
- else if(phase===2&&line===n.day)line='提水浇城，快上墙！'   // 同上，DeepSeek 生成的备选句；守城时街上的人都这么喊
+ if(phase===1){line='赤旗为号，速来集合！东街旗下点名。';if(n===people[3]||dist(p,flag)<100)act('报到',register)}
+ else if(phase===2&&line===n.day)line='提水浇城，快上墙！'   // 守城时街上的人都这么喊
  else if(phase===0){
  if(n===people[1])buy('吃汤面 · 3 文',3,()=>{food++;say('热汤下肚，阿婆又添了半勺。')})
  if(n===people[0]){
