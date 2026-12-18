@@ -1,6 +1,6 @@
 # 004 · 外壳接通、界面统一成关城那套
 
-- 时间：2026-12-18 23:50（北京时间）。任务：#1、#4。基线：ca481ae。
+- 时间：2026-12-18 23:25（北京时间；原来写成 23:50，是没看钟估错了，005 里改正）。任务：#1、#4。基线：ca481ae。
 - 改动文件（第一次提交外壳）：`index.html`；`map/`（app、card、host、packs、screen、settle、timeline、mapview、shell.css、theme.css、data/eras.js、data/geo.js）；`packs/`（catalog.js、ming-juyong-1449/ 的 content.js、manifest.json、manifest.js、SOURCES.md）；`tools/`（check.mjs、cdp.mjs、shot.mjs、pack.mjs、serve.mjs、build-geo.mjs、dev/map-dev.*、fixtures/stub-town/）；`.gitignore` 加 `tools/.cache/`；`docs/样张/` 三张截图。
 - 做了什么：山河图 → 定位可玩事件 → 事件卡 → 入关 → 幕布 → 关城 iframe → `finishEvent` → 结算页 → 回到山河（镜头停在居庸关、事件卡开着）/ 再守一次，整条路接通。点“入关”接不上的原因是事件卡还在滑动时就能点，改成完全到位才接受点击。
 - 界面：面板、按钮、标题、小字、底部提示全部照抄 `town/index.html`（f7678e4）的 `<style>`，值集中在 `map/theme.css` 第一块；`tools/check.mjs` 逐项把计算样式和关城那段样式比对（差一个数也比得出来）。
