@@ -82,45 +82,132 @@ h1.sh-title, h2.sh-title, h3.sh-title { margin: 0; font-size: inherit; }
 .sh-curtain__fail { margin: 0; animation: sh-fade .6s ease both; }
 .sh-curtain__back { position: absolute; left: clamp(20px, 4vw, 48px); bottom: clamp(18px, 4vh, 36px); margin: 0; }
 
-/* ---------- 结算页 ---------- */
+/* ---------- 结算页 ----------
+   样子像画卷后面的一段题跋，字直接写在纸上，不套面板（不像文字卡）。按钮还是 .sh-btn，标题 .sh-title、小字 .sh-small 和关城一样。
+   底：山河图那张磁青纸。颜色是 map/mapview.js 里 makePaper 的三个颜色、同样的圆心（46%, 42%），和开头那一层（prologue.css）一样；
+       上面几块很淡的深浅（染色不匀）；::before、::after 是细颗粒（见下面）。
+       都是 CSS 渐变，不用图片。这里的 background 盖掉上面“公用”那一行给的关城底色。
+   右下角的远山是 settle.js 画的 SVG（.sh-settle__hills），这里只管位置、颜色和线的粗细。
+   排法：左“你的半天”｜中间一道很短的金色竖线｜右竖排的史书。整页先 0.6 秒淡出来；字的先后在 settle.js 里（animation-delay）。 */
 .sh-settle {
+  --sh-settle-line: #e6c78a;   /* 泥金线（远山、中间的竖线）：山河图勾山那几档金的中间一档 */
   z-index: 20;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas: "mine history";
-  gap: clamp(18px, 3vw, 44px);
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "mine rule history";
+  column-gap: clamp(18px, 3vw, 44px);
   padding: clamp(28px, 7vh, 72px) clamp(24px, 6vw, 96px) clamp(76px, 13vh, 112px);
+  background:
+    radial-gradient(ellipse 42% 36% at 18% 24%, rgba(52, 84, 148, .13), transparent 72%),
+    radial-gradient(ellipse 34% 30% at 72% 14%, rgba(4, 10, 30, .16), transparent 72%),
+    radial-gradient(ellipse 46% 34% at 84% 60%, rgba(46, 78, 140, .09), transparent 72%),
+    radial-gradient(ellipse 40% 42% at 30% 80%, rgba(4, 10, 30, .18), transparent 72%),
+    radial-gradient(ellipse 30% 26% at 56% 46%, rgba(60, 92, 156, .07), transparent 72%),
+    radial-gradient(circle farthest-corner at 46% 42%, #183466 0%, #132a56 56%, #0c1d40 113%);
+  animation: sh-fade .6s ease both;
 }
-.sh-settle__history, .sh-settle__mine { min-height: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.sh-settle__history { grid-area: history; animation: sh-fade .8s ease both; }
-.sh-settle__mine { grid-area: mine; animation: sh-fade .9s ease both; }
+/* 细颗粒：两块比窗口对角线还大的方块，各铺五层稀疏的小点（亮的、暗的），格子大小都不一样，两块转的角度不一样，
+   叠起来就没有一眼看得出的格子 */
+.sh-settle::before, .sh-settle::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 150vmax;
+  height: 150vmax;
+  margin: -75vmax 0 0 -75vmax;
+  pointer-events: none;
+}
+.sh-settle::before {
+  background-image:
+    radial-gradient(circle, rgba(206, 220, 248, .11) 0 .5px, transparent 1.05px),
+    radial-gradient(circle, rgba(0, 4, 16, .2) 0 .55px, transparent 1.1px),
+    radial-gradient(circle, rgba(206, 220, 248, .09) 0 .5px, transparent 1.05px),
+    radial-gradient(circle, rgba(0, 4, 16, .18) 0 .6px, transparent 1.15px),
+    radial-gradient(circle, rgba(206, 220, 248, .08) 0 .55px, transparent 1.1px);
+  background-size: 13px 17px, 19px 11px, 23px 29px, 17px 23px, 31px 19px;
+  background-position: 0 0, 7px 3px, 11px 19px, 4px 13px, 21px 8px;
+  transform: rotate(17deg);
+}
+.sh-settle::after {
+  background-image:
+    radial-gradient(circle, rgba(0, 4, 16, .2) 0 .55px, transparent 1.1px),
+    radial-gradient(circle, rgba(206, 220, 248, .1) 0 .5px, transparent 1.05px),
+    radial-gradient(circle, rgba(0, 4, 16, .16) 0 .6px, transparent 1.15px),
+    radial-gradient(circle, rgba(206, 220, 248, .08) 0 .5px, transparent 1.05px),
+    radial-gradient(circle, rgba(0, 4, 16, .22) 0 .5px, transparent 1.05px);
+  background-size: 11px 19px, 29px 13px, 23px 17px, 37px 31px, 41px 23px;
+  background-position: 5px 2px, 0 9px, 13px 6px, 19px 27px, 8px 15px;
+  transform: rotate(-38deg);
+}
+.sh-settle__hills {   /* 远山：贴着底边，宽铺满 */
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 36vh;
+  pointer-events: none;
+}
+.sh-settle__ridge { fill: none; stroke-width: 1.2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }   /* 深浅是 settle.js 里的渐变 */
+.sh-settle__ridge--far { stroke-width: .9; }
+.sh-settle__gold { stop-color: var(--sh-settle-line); }   /* 泥金线 */
+.sh-settle__shade { stop-color: #050c22; }   /* 山的暗色：比纸最深的那一档（#0c1d40）再深一点；往下淡没的快慢在 settle.js */
 
-/* 竖排：每一列是一个竖排的块，从右往左排，各列顶端对齐，整组在面板里上下居中 */
+/* 中间那道竖线：很短、很细，两头淡没 */
+.sh-settle__rule {
+  grid-area: rule;
+  align-self: center;
+  width: 1px;
+  height: clamp(48px, 11vh, 92px);
+  background: linear-gradient(to bottom, transparent, var(--sh-settle-line) 28%, var(--sh-settle-line) 72%, transparent);
+  opacity: .7;
+  animation: sh-fade .9s ease both;
+}
+
+/* 右半边：整块在这一半里上下、左右居中。从右往左：标题一列、原文几列、出处一列（各列顶端对齐，出处靠下） */
+.sh-settle__history { grid-area: history; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.sh-settle__writing { display: flex; flex-direction: row-reverse; align-items: flex-start; }
+.sh-settle__history .sh-settle__heading {   /* 标题竖着写，比原文小，不另加字距 */
+  writing-mode: vertical-rl;
+  font-size: clamp(17px, 2.7vh, 20px);
+  line-height: 1;
+  margin-left: clamp(16px, 2.4vw, 30px);
+  animation: sh-fade .8s ease both;
+}
+/* 原文：每一列是一个竖排的块，字是强调字色，比开头那一句（prologue.css）小一档；字距不拉开 */
 .sh-settle__quote {
   display: flex;
   flex-direction: row-reverse;
-  justify-content: center;
   align-items: flex-start;
-  gap: clamp(12px, 1.8vw, 22px);
-  margin: auto 0;
-  padding: 12px 0;
-  font-size: clamp(24px, 4.6vh, 32px);
+  gap: .62em;
+  color: var(--sh-gold);
+  font-size: clamp(26px, 5.1vh, 36px);
 }
 .sh-settle__col {
   writing-mode: vertical-rl;
   text-orientation: mixed;
-  letter-spacing: .06em;
   line-height: 1;
   animation: sh-rise .9s ease both;
 }
-.sh-settle__ref { margin: 0; animation: sh-fade .8s ease both; }
+.sh-settle__ref { writing-mode: vertical-rl; align-self: flex-end; margin: 0 clamp(14px, 2vw, 24px) 0 0; line-height: 1; animation: sh-fade .8s ease both; }
 
-/* 左半边“你的半天”：几行短句，一行一句，左对齐，整段在面板里上下居中、左右居中；字距正常。
+/* 左半边“你的半天”：标题和几行短句一起在这一半里上下、左右居中，都左对齐；一行一句，字距正常。
    字号随窗口变，但最长那一句（17 个字）在 900×600 上也放得下一行 */
+.sh-settle__mine {
+  grid-area: mine;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+  align-content: center;
+  justify-content: center;
+  color: var(--sh-ink);
+  animation: sh-fade .9s ease both;
+}
+.sh-settle__mine .sh-settle__heading { margin: 0 0 .7em; }
 .sh-settle__lines {
-  margin: auto 0;
-  padding: 8px 0;
-  text-align: left;
   font-size: clamp(17px, min(3.1vh, 2.1vw), 22px);
   line-height: 1.9;
 }

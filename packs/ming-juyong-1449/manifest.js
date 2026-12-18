@@ -32,8 +32,8 @@ SH.registerPack({
     "town/valley.js"
   ],
   "files": [
-    {"path":"packs/ming-juyong-1449/SOURCES.md","bytes":3524,"sha256":"5c7119f6d8b149cd6766839b65d0e48101ca44cee990de354816e154a8138e37"},
-    {"path":"packs/ming-juyong-1449/content.js","bytes":3101,"sha256":"cec040cd4d18fe201cd43c085b20eddee6f20e4c1fc101cef24bb8e9913ddcfb"},
+    {"path":"packs/ming-juyong-1449/SOURCES.md","bytes":3558,"sha256":"7c97213c2475a301451bd10dd525759cfa1cae22232685af3624ec1bedb44aff"},
+    {"path":"packs/ming-juyong-1449/content.js","bytes":3195,"sha256":"0ba71d52298a59985b6979a96d7d8414d47c723ae7ccbeee731b92113864cac2"},
     {"path":"town/anatomy.js","bytes":399970,"sha256":"f9c003d1f2143579eae36e3bb0299da12250de224cb89dc37f2518dd90d2accb"},
     {"path":"town/arch.js","bytes":2242,"sha256":"64f00cd94ba7e432b0d241629ae3af6b26edb013e8b3aa7c528194d7f6b2c5af"},
     {"path":"town/atlas.js","bytes":4964937,"sha256":"e5a1cb36603dbc1305dfeecf80f0517ca02fb00c97c6592affe93704c02e1d2c"},
@@ -56,7 +56,7 @@ SH.registerPack({
     {"path":"town/motion/r160/three.module.js","bytes":1272972,"sha256":"76dea8151bc9352aef3528b4262e249b2604f62543828328db978d060d61a495"},
     {"path":"town/motion/readme.txt","bytes":41,"sha256":"d91ebd5bb24ac1cbf60639579f71313c7e8467640744ef10f0f37195e8e36c8f"},
     {"path":"town/mountains.jpg","bytes":429246,"sha256":"0a0aec2fff51ef890596c21e9104b45f132f45d0d3758b2db365d53312af798a"},
-    {"path":"town/people.js","bytes":4907,"sha256":"c3599a8453cf619ffa349c6bed0d7a61ce0389aea194ae1790c4c62b951ff701"},
+    {"path":"town/people.js","bytes":5806,"sha256":"85cb25ffbfd4d964859e5664f7d88a91b14e4238d78489e0d0d322e19a6c798a"},
     {"path":"town/radar.js","bytes":8177,"sha256":"3fc2c2bf253e28d3f9943c8e5c9845650901396f4055a69922042be54eff48c0"},
     {"path":"town/rig.js","bytes":1825,"sha256":"3b1d618c2cf10fccb201eef7db9044261e2b5b411abdb9c4ae5f8599d4cb00cf"},
     {"path":"town/roster.js","bytes":2169,"sha256":"30ec3409b311d151394a85b6147dabd905cf01eca2ddd69ef06e7e65bdd72b01"},
@@ -64,11 +64,11 @@ SH.registerPack({
     {"path":"town/skins.js","bytes":8221785,"sha256":"ec21740a3d70ba1c48bff2a37ac6193d74d1a393d43014f4690ff59ab8d8051f"},
     {"path":"town/town.js","bytes":22472,"sha256":"2c61b5497f46f1e35f7e5954d077eb3a84f02c86ec1862d687f433b3988d63f1"},
     {"path":"town/v1.js","bytes":5170,"sha256":"6d7f9aca2b999a69315c2e0e25fa070c90523bcd8dd9f0c4ea736846acae2d35"},
-    {"path":"town/valley.js","bytes":22957,"sha256":"e6baa6b3815c52c789d52ec9cf43c72774467fef635efe74956c754daafa090f"},
+    {"path":"town/valley.js","bytes":26542,"sha256":"d7a37217c2b9e116cfc2477b26b43a18e451b5489b0b326c8a1a2e5658c00c61"},
     {"path":"town/vendor/GLTFLoader.js","bytes":130886,"sha256":"38bfeea590e2d524c6b1e2ee06ac355306e082572d3645ff6994dc66ddd7e6f3"},
     {"path":"town/vendor/LICENSE","bytes":1081,"sha256":"852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d"},
     {"path":"town/vendor/three.min.js","bytes":669884,"sha256":"170c6789f43217c96b3170f4b42fafe135de7f7cd48497a4218f9757ee1d49fa"}
   ],
-  "totalBytes": 41324908,
-  "generated": "2026-12-18T21:34:41Z"
+  "totalBytes": 41329520,
+  "generated": "2026-12-18T21:46:13Z"
 });

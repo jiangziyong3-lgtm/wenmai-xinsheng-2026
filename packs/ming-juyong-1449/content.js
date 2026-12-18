@@ -24,7 +24,7 @@ SH.registerContent('ming-juyong-1449', {
     }
   ],
   settle: {
-    historyTitle: '史书怎么记',
+    historyTitle: '《明史 · 罗通传》',   // 右边竖排的标题；和 historyRef 一样时，结算页上只写这一次
     historyQuote: '天大寒，通汲水灌城，水坚不得近。七日遁走，追击破之。',
     historyRef: '《明史 · 罗通传》',
     mineTitle: '你的半天',
