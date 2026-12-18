@@ -1,6 +1,6 @@
 # 文脉新生｜Claude 与 Codex 协作交接
 
-@ChisaTocris 使用 Claude，@jiangziyong3-lgtm 使用 Codex。Claude 是主脑，负责总体设计、接口、主线与最终合并：判断和预测由 Claude Fable 5.2 Max 负责，代码由 Claude Opus 5.5 Max 编写。Codex 负责守城、烽火、修城、特效、测试和交叉审查。两位队员保留最终决定权。
+@ChisaTocris 使用 Claude，@jiangziyong3-lgtm 使用 Codex。Claude 是主脑，负责总体设计、接口、主线与最终合并：默认全部用 Claude Opus 5.5 Max；只有 Opus 解决不了的问题才用 Claude Fable 5.2 Max。Codex 负责守城、烽火、修城、特效、测试和交叉审查。两位队员保留最终决定权。
 
 ## 第一次接入
 私有仓库 https://github.com/jiangziyong3-lgtm/wenmai-xinsheng-2026 。先确认登录账号有写权限。如出现 404，请联系仓库所有者核对邀请及账号权限。无需交换令牌、密码或邮箱。
