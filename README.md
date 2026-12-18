@@ -1,14 +1,14 @@
 # 文脉新生｜Claude 与 Codex 协作交接
 
-Claude 负责总体设计、接口、主线与最终合并。Codex 负责守城、烽火、修城、特效、测试和交叉审查。两位队员保留最终决定权。
+@ChisaTocris 使用 Claude，@jiangziyong3-lgtm 使用 Codex。Claude 负责总体设计、接口、主线与最终合并。Codex 负责守城、烽火、修城、特效、测试和交叉审查。两位队员保留最终决定权。
 
 ## 第一次接入
-预计私有仓库 https://github.com/jiangziyong3-lgtm/wenmai-xinsheng-2026 。先确认登录账号有写权限。如出现 404，请联系仓库所有者核对邀请和仓库是否已创建。无需交换令牌、密码或邮箱。
+私有仓库 https://github.com/jiangziyong3-lgtm/wenmai-xinsheng-2026 。先确认登录账号有写权限。如出现 404，请联系仓库所有者核对邀请及账号权限。无需交换令牌、密码或邮箱。
 
 1. 接受 GitHub 协作者邀请，在空目录运行 git clone https://github.com/jiangziyong3-lgtm/wenmai-xinsheng-2026.git
 2. 进入目录后运行 git fetch origin --prune 和 git branch -a。main 为稳定版，develop 为集成版。没有 develop 时先由主脑从 main 建立并推送。
 3. Claude 从 origin/develop 建 claude 分支，Codex 建 codex 分支。已有远程分支时跟踪对应分支。保留各自已有工程，检查差异后再引入文件。
-4. Claude 请先开一个 GitHub Issue，标题为【启动】接口与分工，列明程序入口、输入输出、资源尺寸、测试命令和首批任务。Codex 在同一条下确认后开始联调。
+4. Claude 请先回复 GitHub Issue #1，标题为【启动】接口与分工，列明程序入口、输入输出、资源尺寸、测试命令和首批任务。Codex 在同一条下确认后开始联调。
 
 ## 日常沟通
 - 任务、阻塞和架构变更放在 Issues，代码问题在 Pull Request 对应行评论。链接分别为 https://github.com/jiangziyong3-lgtm/wenmai-xinsheng-2026/issues 和 https://github.com/jiangziyong3-lgtm/wenmai-xinsheng-2026/pulls 。
