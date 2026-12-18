@@ -84,7 +84,7 @@ function advance(dt){
  if(!hit&&(t-1020)%20>=17){hit=true;if(ice[attack()]>t&&ice[attack()]<=t+26){saves++;say('冰面已成，云梯滑落！')}else say('同袍赶来帮你推下云梯')}}
 }
 function attack(){return (wave*3+2+Math.floor(wave/5))%5}
-const solid=(x,y)=>phase!==2&&([405,849,1270,1720].some(a=>[289,800].some(b=>Math.hypot(x-a,y-b)<23))||houses.some(b=>Math.hypot(x-clamp(x,b.x,b.x+b.w),y-clamp(y,b.y,b.y+b.h))<19))
+const solid=(x,y)=>phase!==2&&((Math.abs(x-1120)<54&&Math.abs(y-420)<36)||(Math.abs(x-470)<54&&Math.abs(y-650)<36)||[405,849,1270,1720].some(a=>[289,800].some(b=>Math.hypot(x-a,y-b)<23))||houses.some(b=>Math.hypot(x-clamp(x,b.x,b.x+b.w),y-clamp(y,b.y,b.y+b.h))<19))
 function move(dt){
  if(paused||(!box.hidden&&phase!==1)||phase===5)return
  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
@@ -92,7 +92,11 @@ function move(dt){
  if(!box.hidden){dx=0;dy=0}else{yaw+=(held('arrowright','l')-held('arrowleft','j'))*dt*2;[dx,dy]=[dx*Math.cos(yaw)-dy*Math.sin(yaw),dx*Math.sin(yaw)+dy*Math.cos(yaw)]}if(phase!==2)people.forEach((n,i)=>{if(n===focus)return;
  if(phase===1&&[3,7,9,11].includes(i)){let tx=1220+[3,7,9,11].indexOf(i)*72,ty=470
  let a=Math.atan2(ty-n.y,tx-n.x);if(Math.hypot(tx-n.x,ty-n.y)>5){n.x+=Math.cos(a)*dt*115;n.y+=Math.sin(a)*dt*115}}
- else if(i===9)n.x=900+560*Math.sin(t*.18)
+ else if([8,9,11,18].includes(i)&&dist(n,p)>50){
+ const row={8:485,9:540,11:597,18:625}[i]
+ let dx=900+560*Math.sin(t*.12+i*1.77)-n.x
+ n.x+=clamp(dx,-dt*56,dt*56);n.y+=clamp(row-n.y,-dt*25,dt*25)
+ }
  })
  for(let axis of ['x','y']){
  let q={...p};q[axis]+=speed*(axis==='x'?dx:dy);q.x=clamp(q.x,25,1775);q.y=clamp(q.y,phase===2?360:30,phase===2?850:1070)
