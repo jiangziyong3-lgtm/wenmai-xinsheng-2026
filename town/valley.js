@@ -31,8 +31,10 @@ const GATE={
  merlonH:1.6,    // 垛口墙高（外侧），走道面算起
  parapetH:1,     // 宇墙高（内侧矮墙）
 }
+// 城台和城墙顶下的砖檐：两层砖，每层 [下沿, 上沿, 挑出墙面多少]，高度从墙顶算起（往下是负的），单位已乘过 M
+const CORNICE=[[-.3*M,-.15*M,.07*M],[-.15*M,-.01*M,.14*M]]
 const SPAWN_GATE='南关' // 出生点在哪座关门前：'南关' 或 '北关'；以后照做决定的人的照片改
-const SPAWN_DIST=36     // 出生点离城台关里那一面多少米；站在这里抬头能看全城楼
+const SPAWN_DIST=19     // 出生点离城台关里那一面多少米：眼前是门洞和两边的门军，开场镜头抬头是整座城台和城楼
 const GATE_Z={北关:-11000,南关:12100},WALL_X=[-2100,6400] // 两道关墙的南北位置和东西两端（和山脊长城的端点对上）
 window.YONG_GATE=(()=>{
  const z=GATE_Z[SPAWN_GATE],x=roadX(z),inward=-Math.sign(z),face=z+inward*GATE.platformD*M/2
@@ -40,6 +42,28 @@ window.YONG_GATE=(()=>{
   platformHeight:GATE.platformH*M,door:{width:GATE.doorW*M,height:GATE.doorH*M},facing:z>0?Math.PI:0,face,
   spawn:{x,z:face+inward*SPAWN_DIST*M},M}
 })()
+// 门军：people.js 里带 post 的两人，站在出生那座关门关里一面的门洞口两边（门边往外 0.6 米、离墙 1.4 米），不走动。
+// scene.js 让离主人公远的人朝关里站着（南关朝北、北关朝南），走近了转过来看他。
+// roster.js 只给原来 20 人配了身形，这两人按序号补上：服装用两个穿甲军士的那两套（槽 19、16），身高 177、172 厘米。
+const GUARD_LOOK=[[19,177,1.04,.96,31,690],[16,172,.98,1,56,640]]
+people.filter(n=>n.post).forEach((n,k)=>{
+ const g=window.YONG_GATE,id=people.indexOf(n)
+ if(!roster[id])roster[id]=GUARD_LOOK[k%GUARD_LOOK.length]
+ n.x=g.x+n.post*(GATE.doorW/2+.6)*M;n.y=g.face-Math.sign(g.z)*1.4*M
+})
+// 门军手里各拄一杆枪（枪尾着地，2.6 米），立在离门洞远的那只手边。挂在人物的根节点上，人转身枪跟着转。
+// landscape() 末尾排上，等 scene.js 把人物（cast）建好再挂。
+function postSpears(){
+ if(typeof cast==='undefined')return
+ const tip=new T.ConeGeometry(.5,1,6),out=Math.sign(window.YONG_GATE.z),len=2.4*M
+ for(const n of people){
+ if(!n.post)continue
+ const id=people.indexOf(n),a=cast[id+1],look=roster[id];if(!a||!look)continue
+ a.r.rotation.y=out>0?Math.PI:0 // 一开始就朝关里站好，免得开场时原地转半圈
+ const x=-n.post*out*172*look[1]*.000356*look[2] // 手离身体中线多远：肩宽 172 图样像素 × 身高缩放 × 肩宽系数
+ for(const o of [part(a.r,x,len/2,2.5,1.3,len,1.3,wood,round),part(a.r,x,len+.12*M,2.5,1.7,.24*M,1.7,0x616467,tip)])o.castShadow=true
+ }
+}
 
 function groundY(x,z){
  const u=x<0?(-2100-x)/14800:(x-6400)/8800,m=clamp(u,0,1),h=m*m*(3-2*m)
@@ -146,6 +170,7 @@ function landscape(){
  // 出生点：关城摆好以后放到 SPAWN_GATE 正前方；scene.js 跑完再把镜头转向城门（yaw 是 scene.js 里的，那时才有）
  const s=window.YONG_GATE.spawn;p.x=s.x;p.y=s.z
  queueMicrotask(()=>{if(typeof yaw==='number')yaw=window.YONG_GATE.facing})
+ queueMicrotask(postSpears)
 }
 
 // ===== 关门：城台（砖砌、两侧收分、半圆券门洞）+ 城台上的重檐歇山城楼 + 两边城墙。尺寸都从 GATE（米）乘 M 来 =====
@@ -158,13 +183,15 @@ function yongGate(name){
  for(const [geo,mat,y,z] of K.meshes){const o=new T.Mesh(geo,mat);o.position.set(0,y||0,z||0);G.add(o)}
  const B=(x,y,z,w,h,d,mat,geo)=>{const o=part(G,x,y,z,w,h,d,mat&&mat.isMaterial?0xffffff:mat,geo);if(mat&&mat.isMaterial)o.material=mat;return o}
  // 条石基座、券脸两侧的立柱石、门洞地面、开着的两扇城门
- const plinth=surface(2,6,.5,0xc4bcae),stone=surface(2,.5,2,0xc9c2b5)
+ // 基座里侧比门洞墙面凸出 4 厘米（和墙面在同一个面上会来回闪）；立柱石从城台面往外贴，不伸进门洞；
+ // 门洞地面比门前广场高 3 厘米（两个面叠在门槛那一条上也会闪）
+ const plinth=surface(2,6,.5,0xc4bcae),stone=surface(2,.5,2,0xc9c2b5),pin=r-.04*M,pout=W/2+.3*M
  for(const s of [-1,1]){
- B(s*(W/2+r)/2+s*.15*M,.6*M,0,W/2-r+.3*M,1.2*M,D+.6*M,plinth)
- for(const f of [-1,1])B(s*(r+.4*M),spring/2,f*(D/2+.06*M),.8*M,spring,.14*M,stone)
+ B(s*(pin+pout)/2,.6*M,0,pout-pin,1.2*M,D+.6*M,plinth)
+ for(const f of [-1,1])B(s*(r+.4*M),spring/2,f*(D/2+.07*M),.8*M,spring,.14*M,stone)
  B(s*(r-.16*M),(spring-.2*M)/2,D/2-1.3*M-r/2,.26*M,spring-.2*M,r-.1*M,wood).rotation.y=s*.04
  }
- B(0,.3,0,2*r,1,D+.4*M,surface(2,1.4,6,0xa9a59d))
+ B(0,1.3,0,2*r,1,D+.4*M,surface(2,1.4,6,0xa9a59d))
  // 门额：北关、南关两块牌子，两面各一块（匾上的字照旧，不加别的）
  for(const f of [-1,1]){const sign=label(G,name,0,spring+r+1.55*M,f*(D/2+.08*M),3.6*M);if(f<0)sign.rotation.y=Math.PI}
  // 城台顶：外侧垛口墙，内侧和两侧宇墙
@@ -172,10 +199,22 @@ function yongGate(name){
  parapets(G,-topW/2,topW/2,H,D/2,1,true)
  parapets(G,-topW/2,topW/2,H,-D/2,-1,false)
  for(const s of [-1,1])B(s*(topW/2-.22*M),H+GATE.parapetH*M/2,0,.44*M,GATE.parapetH*M,D-1.2*M,K.brickS)
+ // 城台顶下的砖檐：两层砖，上层比下层多挑出一点，绕城台四面。和底下的条石基座一起，把城台面分出上下几段
+ const t2=topW/2
+ for(const [y1,y2,p] of CORNICE){
+ for(const f of [-1,1])slab(G,-t2-p,t2+p,H+y1,H+y2,f*(D/2-.05*M),f*(D/2+p),0)
+ for(const s of [-1,1])slab(G,s*(t2-.05*M),s*(t2+p),H+y1,H+y2,-D/2+.05*M,D/2-.05*M,0)
+ }
  gateTower(G,H)
  // 两边城墙：从山脚的长城端点一直接进城台里面一点（城台收分，墙头要埋进去）
  const inset=(W/2-H*GATE.batter-.4*M)
  wallRun(z0,out,WALL_X[0],cx-inset);wallRun(z0,out,cx+inset,WALL_X[1])
+ // 城墙两面：墙顶下同样两层砖檐（从城台砖檐外沿接出去），墙脚一道条石（从城台基座外沿接出去），墙面也分出上下几段
+ const wt=GATE.wallTop*M/2,wb=GATE.wallBase*M/2,wh=GATE.wallH*M,ce=t2+CORNICE[1][2]
+ for(const [x1,x2,b1,b2] of [[WALL_X[0],cx-ce,WALL_X[0],cx-pout],[cx+ce,WALL_X[1],cx+pout,WALL_X[1]]])for(const f of [-1,1]){
+ for(const [y1,y2,p] of CORNICE)slab(street,x1,x2,wh+y1,wh+y2,z0+f*(wt-.05*M),z0+f*(wt+p),0)
+ slab(street,b1,b2,-1,1.2*M,z0+f*(wb-.2*M),z0+f*(wb+.3*M),2)
+ }
  // 关里一侧城门前的石铺广场，出生点就在这上面
  const fw=40*M,fd=46*M,face=z0-out*D/2
  part(street,cx,.3,face-out*fd/2,fw,1,fd,0xffffff).material=surface(2,10,11,0xb3aea4)
@@ -211,6 +250,13 @@ function splitGeo(geo,test){
  for(let j=0;j<6;j++)uv[k].push(U[i/3*2+j])
  }
  return pos.map((p,k)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv[k],2));g.computeVertexNormals();return g})
+}
+// 一条横着的砖或条石：x、y、z 各给两头（顺序不论）。idx 0 是砖（一块贴图 2 米 × 1.8 米），2 是条石（2.4 米见方，和城台基座一样）
+function slab(parent,x1,x2,y1,y2,z1,z2,idx){
+ const w=Math.abs(x2-x1),h=Math.abs(y2-y1),d=Math.abs(z2-z1),tu=idx===2?2.4*M:2*M,tv=idx===2?2.4*M:1.8*M
+ if(w<1||h<.1||d<.1)return null
+ const o=part(parent,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2,w,h,d,0xffffff)
+ o.material=surface(idx,+(Math.max(w,d)/tu).toFixed(2),+(h/tv).toFixed(3),idx===2?0xc4bcae:0xc9c3b9);return o
 }
 // 墙头：外侧垛口墙（下半截连着，上半截一个个垛子），内侧宇墙。z 是墙边，dir 是往外的方向
 function parapets(parent,x1,x2,y,z,dir,crenel){
