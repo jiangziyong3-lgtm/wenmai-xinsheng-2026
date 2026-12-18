@@ -2,6 +2,7 @@
 .env
 .env.*
 node_modules/
+tools/.cache/
 
 # Local Blender installation, backups and runtime logs
 /tools/blender-*.*/

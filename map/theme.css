@@ -1,0 +1,171 @@
+/* 界面元素的样子和地图屏的布局。排在 map/shell.css 后面加载。
+   第一块（:root 和 .sh-panel、.sh-btn、.sh-title、.sh-small、.sh-hint）是面板、按钮、字的样子，照抄队友关城 town/index.html 的 <style>，
+   和关城一模一样；shell.css 开头有同样的一份（拿掉这个文件时也是这个样子），改的时候两边一起改。tools/check.mjs 会逐项对。
+   后面 .shm- 开头的是地图屏（map/screen.js、map/card.js）自己的布局：标题、定位按钮、事件卡、史料面板。
+   地图画布和时间轴是画出来的（map/mapview.js、map/timeline.js），颜色写在那两个文件里。
+   位置乘 --shm-u（1280×720 时是 1，由 screen.js 设）；字号、边框、留白和关城一样是固定的像素，不跟着缩放。 */
+
+/* 照抄自 town/index.html（f7678e4），两边必须一模一样；那边改了，这里跟着改 */
+:root {
+  --sh-bg: #15292e;                    /* 页面的底（关城 body） */
+  --sh-body: #ffe6af;                  /* 页面上的字（关城 body） */
+  --sh-font: Georgia, SimSun, serif;   /* 字体，字号 18px（关城 body） */
+  --sh-bg-2: #11191deb;                /* 面板的底 */
+  --sh-silver: #747778;                /* 面板的边 */
+  --sh-ink: #efeee5;                   /* 面板里的字 */
+  --sh-shadow: 0 5px 24px #14242655;   /* 面板的影子 */
+  --sh-cinnabar: #532e26;              /* 按钮的底 */
+  --sh-btn-ink: #fff0d0;               /* 按钮的字 */
+  --sh-gold-dim: #926955;              /* 按钮的边 */
+  --sh-gold: #fff3d1;                  /* 强调字、标题（关城里的 <b>） */
+  --sh-ink-dim: #b7cfba;               /* 小字（关城里的 <small>） */
+  --sh-font-kai: "Kaiti SC", "STKaiti", "KaiTi", serif;   /* 只给地图画布上的地名、时代名用；界面元素不用 */
+  --sh-font-num: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;   /* 时间轴上的年份数字 */
+}
+.sh-panel {                            /* 关城的 aside、section：面板 */
+  background: var(--sh-bg-2);
+  border: 1px solid var(--sh-silver);
+  border-radius: 0;
+  color: var(--sh-ink);
+  padding: 14px 22px;
+  box-shadow: var(--sh-shadow);
+  font: 18px var(--sh-font);
+  line-height: 1.7;
+}
+.sh-btn {                              /* 关城的 button：直角 */
+  background: var(--sh-cinnabar);
+  color: var(--sh-btn-ink);
+  border: 1px solid var(--sh-gold-dim);
+  padding: 8px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+.sh-btn:disabled { cursor: default; opacity: .5; }
+.sh-title { font-weight: bold; color: var(--sh-gold); }        /* 关城的 <b> */
+.sh-small { font-size: smaller; color: var(--sh-ink-dim); }    /* 关城的 <small> */
+.sh-hint { font-size: 15px; line-height: normal; letter-spacing: 1px; border: none; white-space: nowrap; }   /* 关城的 footer（底部提示），和 .sh-panel 一起用 */
+h1.sh-title, h2.sh-title, h3.sh-title { margin: 0; font-size: inherit; }
+
+/* ---------- 地图屏 ---------- */
+.shm-root {
+  --shm-u: 1;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #050c1c;
+  font: 18px var(--sh-font);
+  color: var(--sh-ink);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.shm-map { position: absolute; left: 0; top: 0; display: block; }
+.shm-title {
+  position: absolute;
+  left: calc(var(--shm-u) * 40px);
+  top: calc(var(--shm-u) * 28px);
+  font-size: calc(var(--shm-u) * 30px);
+  line-height: 1.1;
+  pointer-events: none;
+}
+.shm-tl { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--shm-u) * 112px); will-change: transform, opacity; }
+.shm-tl canvas { position: absolute; left: 0; top: 0; display: block; }
+.sh-btn.shm-locate {                   /* 时间轴右端，竖着对准刻尺那根线 */
+  position: absolute;
+  right: calc(var(--shm-u) * 60px);
+  top: calc(var(--shm-u) * 74px);
+  transform: translateY(-50%);
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* 事件卡：右边的一块面板，定位动画最后从右边滑进来 */
+.shm-card {
+  position: absolute;
+  right: calc(var(--shm-u) * 40px);
+  top: calc((100% - var(--shm-u) * 112px) / 2 + var(--shm-u) * 4px);
+  width: 330px;   /* 三个入口（入关、五分钟版、史料）放得进一行 */
+  transform: translate(112%, -50%);
+  opacity: 0;
+  visibility: hidden;
+  will-change: transform, opacity;
+}
+.shm-card.is-tween { transition: transform 0.42s cubic-bezier(0.22, 0.7, 0.2, 1), opacity 0.42s ease-out; }
+.shm-card-title { padding-right: 24px; }          /* 给右上角的关闭记号留地方 */
+.shm-card-flag, .shm-card-line { display: block; }
+.shm-card-chapters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.shm-chip {
+  margin: 0;
+  padding: 2px 9px;
+  font: inherit;
+  font-size: smaller;
+  color: var(--sh-ink-dim);
+  background: transparent;
+  border: 1px solid var(--sh-silver);
+  cursor: pointer;
+}
+.shm-chip.is-on { color: var(--sh-gold); border-color: var(--sh-gold-dim); }
+.shm-card-actions .sh-btn { margin: 6px 8px 0 0; }   /* 和关城对话框里的按钮一样 */
+
+/* 关闭记号：两条细线交叉（不是字） */
+.shm-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.7;
+}
+.shm-close:hover { opacity: 1; }
+.shm-close::before, .shm-close::after {
+  content: "";
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 50%;
+  height: 1px;
+  background: var(--sh-ink-dim);
+  transform: rotate(45deg);
+}
+.shm-close::after { transform: rotate(-45deg); }
+
+/* 史料面板：盖在地图上的一层，地图变暗；引文竖排，一列一列淡入 */
+.shm-sources { position: absolute; inset: 0; display: none; }
+.shm-sources.is-open { display: block; }
+.shm-sources-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.55); opacity: 0; transition: opacity 0.32s ease-out; }
+.shm-sources-panel {
+  position: absolute;
+  left: 50%;
+  top: calc((100% - var(--shm-u) * 112px) / 2 + var(--shm-u) * 6px);
+  transform: translate(-50%, -48%);
+  max-width: 86%;
+  max-height: calc(100% - var(--shm-u) * 150px);
+  overflow: auto;
+  opacity: 0;
+  transition: opacity 0.32s ease-out, transform 0.32s ease-out;
+}
+.shm-sources.is-on .shm-sources-dim { opacity: 1; }
+.shm-sources.is-on .shm-sources-panel { opacity: 1; transform: translate(-50%, -50%); }
+.shm-src { padding: 0 26px; }
+.shm-src + .shm-src { margin-top: 22px; }
+.shm-src-title { text-align: center; }
+.shm-src-wrap { display: flex; justify-content: center; margin: 14px 0 10px; }
+.shm-src-quote {                       /* 字号和面板一样（18px，关城的字号）；只有结算页那一句和三个数大一些 */
+  writing-mode: vertical-rl;
+  line-height: 2;
+  letter-spacing: 0.06em;
+}
+.shm-col { opacity: 0; animation: shm-col-in 0.9s ease-out both; }
+.shm-src-ref { text-align: center; opacity: 0; animation: shm-col-in 0.9s ease-out both; }
+.shm-sources-panel.is-settled .shm-col,
+.shm-sources-panel.is-settled .shm-src-ref { animation: none; opacity: 1; }
+@keyframes shm-col-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}

@@ -78,7 +78,7 @@ function advance(dt){
  if(phase===5){
  const summary={contacts:seen.size,pours,saves}
  panel('七日之后 · 居庸关','《明史·罗通传》记载罗通汲水灌城，敌军七日后退走。<br>本局演绎 · 相识 '+seen.size+' 人，送水 '+pours+' 次，护墙 '+saves+' 次。'+(jobs.has('救治')?'老卒的伤口已包扎。':''),[['重游',()=>location.reload()]])
- if(parent!==window)parent.postMessage({type:'finishEvent',summary},location.origin==='null'?'*':location.origin)
+ if(parent!==window)parent.postMessage({type:'finishEvent',summary},self.origin==='null'?'*':location.origin)
  }}
  if(phase===2){let w=Math.floor((t-1020)/20);if(w!==wave){wave=w;hit=false}
  if(!hit&&(t-1020)%20>=17){hit=true;if(ice[attack()]>t&&ice[attack()]<=t+26){saves++;say('冰面已成，云梯滑落！')}else say('同袍赶来帮你推下云梯')}}
