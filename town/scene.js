@@ -114,10 +114,19 @@ part(cistern,0,44,0,1,45,1,0x9d8157,round)
 for(let j=-5;j<=5;j++)part(cistern,0,66,j*1.3,10,1.1,10,0x94734b,round).rotation.x=Math.PI/2
 
 const marker=label(battle,'敌梯',0,142,300,76)
-let yaw=Math.PI/2,pitch=-.028,drag=false
+let yaw=Math.PI/2,pitch=-.095,drag=false
+let followDistance=166,zoomTarget=166
+c.onwheel=e=>{
+ if(paused||!box.hidden)return
+ e.preventDefault()
+ zoomTarget=clamp(zoomTarget+Math.sign(e.deltaY)*15,105,218)
+ if(camRig.intro<3)camRig.intro=3
+}
 c.onpointerdown=e=>{drag=true;c.setPointerCapture(e.pointerId)}
+c.onlostpointercapture=()=>drag=false
+window.addEventListener('blur',()=>drag=false)
 c.onpointerup=c.onpointercancel=()=>drag=false
-c.onpointermove=e=>{if(drag&&!paused){yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,-.1,.85);camRig.lastDrag=performance.now()/1000}}
+c.onpointermove=e=>{if(drag&&!paused){if(camRig.intro<3&&(e.movementX||e.movementY))camRig.intro=3;yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,-.1,.85);camRig.lastDrag=performance.now()/1000}}
 // 镜头（照第三人称游戏的常见做法）：
 // 跟随——镜头绕的那个点用弹簧追主人公（略滞后、不抖），鼠标拖动转镜头照旧；走动时没在拖鼠标，镜头慢慢转回人物身后；
 //   被房子挡住立刻拉近、挡的东西过去再慢慢退回；镜头不低于地面。
@@ -126,15 +135,15 @@ c.onpointermove=e=>{if(drag&&!paused){yaw+=e.movementX*.005;pitch=clamp(pitch+e.
 const camRig={x:p.x,y:0,z:p.y,vx:0,vy:0,vz:0,radius:102,talk:0,side:1,open:null,fov:58,clock:0,lastDrag:-9,scene:-1,intro:null,
  F:{pos:new T.Vector3(),look:new T.Vector3()},D:{pos:new T.Vector3(),look:new T.Vector3()},O:{pos:new T.Vector3(),look:new T.Vector3()},q:new T.Quaternion(),q2:new T.Quaternion(),v:new T.Vector3()}
 const ease01=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
-const inHouse=(x,z)=>houses.some(h=>x>h.x-18&&x<h.x+h.w+18&&z>h.y-27&&z<h.y+h.h+27)
+const inHouse=(x,z)=>houses.some(h=>x>h.x-8&&x<h.x+h.w+8&&z>h.y-8&&z<h.y+h.h+8)
 // 过肩镜头：站在主人公 side 一侧肩后，看说话人的脸，把说话人放在画面三分线上
 function talkShot(o,side,fight){
  const n=focus,a=cast[people.indexOf(n)+1],g=fight?0:groundY(p.x,p.y),gn=fight?0:groundY(n.x,n.y)
  let ux=n.x-p.x,uz=n.y-p.y,d=Math.hypot(ux,uz)||1;ux/=d;uz/=d
- const rx=-uz,rz=ux,back=24+d*.08,wide=14+d*.04
+ const rx=-uz,rz=ux,back=42+d*.1,wide=32+d*.07
  let x=p.x-ux*back+rx*side*wide,z=p.y-uz*back+rz*side*wide
  const y=g+cast[0].faceHeight+4,fx=n.x,fy=gn+a.faceHeight-1,fz=n.y
- const look=Math.atan2(fx-x,fz-z)+side*.2
+ const look=Math.atan2(fx-x,fz-z)+side*.095
  const far=Math.hypot(fx-x,fz-z)
  o.pos.set(x,y,z);o.look.set(x+Math.sin(look)*far,fy,z+Math.cos(look)*far)
 }
@@ -193,8 +202,9 @@ function draw(){
  R.x=spring(R.x,p.x,R,'vx',.11,dt);R.z=spring(R.z,p.y,R,'vz',.11,dt);R.y=spring(R.y,ground,R,'vy',.18,dt)
  // 走动时慢慢转回人物身后：横着走转得最快，朝镜头走不转
  if(!talkNow&&!drag&&clock-R.lastDrag>1&&R.intro>=3&&gait.actual>20)yaw+=Math.sin(angleGap(Math.PI-gait.face,yaw))*.6*Math.min(1.7,gait.actual/90)*dt
- let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=166
- for(let i=8;i<=166;i+=4){
+ followDistance+=(zoomTarget-followDistance)*(1-Math.exp(-12*dt))
+ let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=followDistance
+ for(let i=8;i<=followDistance;i+=4){
  let x=R.x-sx*i,z=R.z-sz*i
  if(!fight&&(inHouse(x,z)||gateSolid(x,z))){radius=Math.max(8,i-6);break}
  }
@@ -205,7 +215,7 @@ function draw(){
  // 对话：约 0.6 秒过渡到过肩镜头（站在离当前镜头近的那一侧肩后，房子挡住就换一侧），说完再回来
  if(talkNow){
  if(R.open!==focus){R.open=focus;const ux=focus.x-p.x,uz=focus.y-p.y;R.side=(cam.position.x-p.x)*-uz+(cam.position.z-p.y)*ux>=0?1:-1
- talkShot(R.D,R.side,fight);if(inHouse(R.D.pos.x,R.D.pos.z))R.side=-R.side}
+ talkShot(R.D,R.side,fight);if(houses.some(h=>R.D.pos.x>h.x-22&&R.D.pos.x<h.x+h.w+22&&R.D.pos.z>h.y-34&&R.D.pos.z<h.y+h.h+34)||gateSolid(R.D.pos.x,R.D.pos.z))R.side=-R.side}
  talkShot(R.D,R.side,fight)
  }else R.open=null
  R.talk=clamp(R.talk+(talkNow?dt:-dt)/.6,0,1)
@@ -224,9 +234,31 @@ function draw(){
  cam.position.copy(base.pos);cam.lookAt(base.look);R.q.copy(cam.quaternion)
  if(intro>0&&intro<1){cam.position.copy(F.pos);cam.lookAt(F.look);R.q.slerp(cam.quaternion,1-intro);R.v.lerpVectors(F.pos,R.O.pos,intro)}else R.v.copy(base.pos)
  if(w>0){cam.position.copy(R.D.pos);cam.lookAt(R.D.look);R.q2.copy(cam.quaternion);R.q.slerp(R.q2,w);R.v.lerp(R.D.pos,w)}
+ // Test the actual blended camera path, including dialogue transitions.
+ if(!fight){
+  const dx=R.v.x-p.x,dz=R.v.z-p.y,len=Math.hypot(dx,dz)
+  const steps=Math.ceil(len/4)
+  for(let j=1;j<=steps;j++){
+   const u=j/steps,x=p.x+dx*u,z=p.y+dz*u
+   if(inHouse(x,z)||gateSolid(x,z)){
+    const safe=Math.max(0,(j-2)/steps)
+    R.v.x=p.x+dx*safe;R.v.z=p.y+dz*safe
+    R.v.y=ground+55+(R.v.y-ground-55)*safe
+    if(w>0){
+     cam.position.copy(R.v);cam.lookAt(R.D.look);R.q.slerp(cam.quaternion,w)
+    }
+    break
+   }
+  }
+  R.v.y=Math.max(R.v.y,groundY(R.v.x,R.v.z)+10)
+ }
  cam.position.copy(R.v);cam.quaternion.copy(R.q)
  const fov=62-20*w-10*intro;if(Math.abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
- cast[0].r.visible=w<.18&&(Math.hypot(cam.position.x-p.x,cam.position.z-p.y)>42||cam.position.y>ground+80)
+ const separation=Math.hypot(cam.position.x-p.x,cam.position.z-p.y)
+ const opacity=ease01((separation-19)/26)
+ const hero=cast[0].r
+ if(hero.userData.fade)hero.userData.fade(opacity)
+ hero.visible=hero.userData.fade?opacity>.005:separation>32
  if(fight){
  walls3.forEach((o,i)=>o.material.color.set(ice[i]>t?0xbdeaff:0x9e9e9e))
  marker.position.x=ladder.position.x=bays[attack()];ladder.rotation.z=hit?1.4:0;marker.visible=!hit

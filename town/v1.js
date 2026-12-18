@@ -25,6 +25,15 @@ model.scale.multiplyScalar(s)
 model.position.set(-center.x*s,-bounds.min.y*s,-center.z*s)
 root.children.forEach(c=>c.visible=false)
 root.add(model)
+const fadeMaterials=new Set()
+model.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material))fadeMaterials.add(m)})
+root.userData.fade=alpha=>{
+ for(const m of fadeMaterials){
+  const blended=alpha<.999
+  if(m.transparent!==blended){m.transparent=blended;m.depthWrite=!blended;m.needsUpdate=true}
+  m.opacity=alpha
+ }
+}
 actor.pose=(_,moving)=>{
  const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now
  // Drive blend weights from actual ground speed, including deceleration and collisions.
@@ -41,6 +50,7 @@ actor.pose=(_,moving)=>{
  actions[2].timeScale=sprint*cadence
  const dtActive=paused||document.hidden?0:dt
  mixer.update(dtActive)
+ footfalls(v)
 }
 window.guardReady={size,s}
 const panorama=new T.TextureLoader().load('mountains.jpg')
@@ -52,3 +62,53 @@ backdrop.renderOrder=-10
 backdrop.onBeforeRender=()=>{backdrop.position.set(cam.position.x,cam.position.y+800,cam.position.z)}
 backdrop.frustumCulled=false
 scene.add(backdrop)
+
+// Trigger short boot impacts from the animated ankle crossing its lowest point.
+const feet=['LeftFoot','RightFoot'].map(name=>({bone:model.getObjectByName(name),y:null,dy:0}))
+const footPosition=new Vector3()
+let audio,noise,master,lastImpact=-1,muted=false
+function unlockSound(){
+ if(audio){if(audio.state==='suspended')audio.resume().catch(()=>{});return}
+ if(!window.AudioContext)return
+ audio=new AudioContext()
+ master=audio.createGain();master.gain.value=muted?0:.45;master.connect(audio.destination)
+ noise=audio.createBuffer(1,Math.floor(audio.sampleRate*.18),audio.sampleRate)
+ const data=noise.getChannelData(0)
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+}
+window.addEventListener('pointerdown',unlockSound)
+window.addEventListener('keydown',e=>{
+ unlockSound()
+ if(e.code==='KeyV'&&!e.repeat){
+  muted=!muted
+  if(master)master.gain.setTargetAtTime(muted?0:.45,audio.currentTime,.012)
+  say(muted?'脚步声已关':'脚步声已开')
+ }
+})
+function bootImpact(v){
+ const now=audio.currentTime
+ if(now-lastImpact<.18)return
+ lastImpact=now
+ const volume=.18+.18*Math.min(v/154,1)
+ for(const [hz,delay,level,length] of [[142,0,1,.115],[1080,.017,.22,.075],[3200,.037,.055,.09]]){
+  const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
+  src.buffer=noise;src.playbackRate.value=.94+Math.random()*.12
+  filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=hz<200?1.5:.65
+  const start=now+delay
+  gain.gain.setValueAtTime(.0001,start)
+  gain.gain.exponentialRampToValueAtTime(volume*level,start+.005)
+  gain.gain.exponentialRampToValueAtTime(.0001,start+length)
+  src.connect(filter).connect(gain).connect(master)
+  src.start(start);src.stop(start+length+.01)
+ }
+}
+function footfalls(v){
+ if(!audio||muted||paused||document.hidden||phase===5||audio.state!=='running')return
+ for(const f of feet){
+  if(!f.bone)continue
+  const y=f.bone.getWorldPosition(footPosition).y-root.position.y
+  const dy=f.y===null?0:y-f.y
+  if(v>18&&f.dy<0&&dy>=0&&y<12)bootImpact(v)
+  f.dy=dy;f.y=y
+ }
+}
