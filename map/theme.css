@@ -169,3 +169,8 @@ h1.sh-title, h2.sh-title, h3.sh-title { margin: 0; font-size: inherit; }
   from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: none; }
 }
+
+/* 入关幕布上的几句引导字（map/host.js；字在事件包 content.js 的 loadingLines）：关城的小字（.sh-small），
+   在幕布那块面板里、年份下面，一句一句淡入。--i 是第几句（从 0 起，host.js 设）；淡入只改透明度，先占好位置，面板不会跳 */
+.sh-curtain__lines { margin-top: .8em; }
+.sh-curtain__line { margin: 0; animation: sh-fade .9s ease both; animation-delay: calc(.9s + var(--i, 0) * 1.6s); }

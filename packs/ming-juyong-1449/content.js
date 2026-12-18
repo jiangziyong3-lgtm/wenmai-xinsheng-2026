@@ -14,6 +14,8 @@ SH.registerContent('ming-juyong-1449', {
   // 事件卡上的入口（map/app.js 读）：ready 不是 true 的不显示；query 接在关城网址的最后。
   // 五分钟版由关城本地时钟推进。
   entries: [{ label: '入关', ready: true }, { label: '五分钟版', query: 'pace=demo', ready: true }],
+  // 点“入关”以后、关城还没露出来时，幕布上一句一句淡入的引导字（map/host.js 读；游戏写的，不是史书）
+  loadingLines: ['你是关上的一名守卒。', '军令一响，就去东街赤旗下集合。', '天冷的时候，泼在墙上的水会结冰。'],
   sources: [
     {
       title: '《明史》卷一百六十 · 罗通传',

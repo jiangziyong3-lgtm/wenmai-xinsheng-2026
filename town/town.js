@@ -20,7 +20,7 @@ const p={x:900,y:580},keys=new Set(),seen=new Set(),jobs=new Set(),flag={x:1510,
 let t=0,phase=0,paused=false,money=30,food=0,focus=null,target=null,notice='',until=0,ready=false,water=0,pours=0,saves=0,wave=-1,hit=false
 const labels=['关城闲行','赤旗集合','城头守御','战后回访','归营记事','七日之后'],limits=[900,1020,1440,1620,1800]
 const time=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')
-function say(s){meet.told=s;meet.toldEnd=t+5}   // 底部那句话由下面的 encounter() 每帧拼好，再交给 scene.js 显示
+function say(s){meet.told=s;meet.toldEnd=performance.now()/1000+5}   // 底部那句话由下面的 encounter() 每帧拼好，再交给 scene.js 显示；留 5 秒真实时间（五分钟版也一样长）
 function closeBox(){box.hidden=true;focus=null}
 function panel(title,line,actions=[]){
  box.hidden=false;box.innerHTML='<b>'+title+'</b><br>'+line+'<br>'
@@ -67,17 +67,18 @@ function interact(){
  if(target)request(target)
 }
 // ---- 走到跟前、走到地点就自动触发（12-18 晚改：不再靠按 E 交谈；E 留着当备用）----
-// 人：主人公朝某人走过去，在 R_TALK 以内慢下来或停下（没按着方向键），就自动 request(这个人)。
+// 人：主人公朝某人走过去，在 R_TALK（约 3.5 米；1 米 = 36.1 单位，见 valley.js 的 M）以内慢下来或停下（没按着方向键），就自动 request(这个人)。
+//     快慢、停了多久都按真实时间算（五分钟版传进 advance 的 dt 放快了 6 倍，这里不用它），两个版本手感一样。
 //     一路走过、跑过不停下，不触发；人在身后也不算。说过话的人记进 meet.calm，主人公走出 R_AWAY 才会再触发。
-//     对话框开着时再按方向键，或主人公离他超出 R_LEAVE，对话框就收起。只在闲行、战后（phase 0、3、4）自动搭话。
+//     对话框开着时再按方向键，或主人公离他超出 R_LEAVE（约 4.5 米），对话框就收起。只在闲行、战后（phase 0、3、4）自动搭话。
 // 地点：addScene({ x, y, r, once, when, onEnter })：主人公进到 (x, y) 半径 r 以内（给了 when 的还要 when() 为真）
 //     就调 onEnter；once 为真只触发一次。已挂两处：赤旗（集合时走到就报到）、井边（头一回来时提示怎么汲水）。
 // 底部提示：只放 say() 的话和头一回用得上的操作提示（几秒就收）。scene.js 照旧显示 notice；
 //     这里每帧把要显示的那句写进 notice，until 一直留在后头，所以它原来那几句“按 E”不会再出来。
 // 汲水、泼水还是玩家亲手做：按 E，或在画面上单击一下（拖动转镜头不算）。
-const R_TALK=80,R_LEAVE=120,R_AWAY=150,SLOW=45,walkKeys=['w','a','s','d','arrowup','arrowdown']
-const meet={calm:new Set(),scenes:[],taught:new Set(),told:'',toldEnd:0,tip:{name:'走',text:'WASD 移动　Shift 跑　M 地图　I 行囊',left:3},
- talk:null,was:{x:p.x,y:p.y},v:0,hx:1,hy:0,idle:9,still:0,press:null}
+const R_TALK=126,R_LEAVE=162,R_AWAY=192,SLOW=45,walkKeys=['w','a','s','d','arrowup','arrowdown']
+const meet={calm:new Set(),scenes:[],taught:new Set(),told:'',toldEnd:0,tip:{name:'走',text:'WASD 移动　Shift 跑　M 地图　I 行囊　Tab 事项',left:3},
+ talk:null,at:0,was:{x:p.x,y:p.y},v:0,hx:1,hy:0,idle:9,still:0,press:null}
 until=Infinity
 function addScene(s){const o=Object.assign({r:100,once:false},s,{inside:false,done:false});meet.scenes.push(o);return o}
 function actionHere(){   // 守城时脚下能做什么：'汲水'、'泼水'，或 ''
@@ -90,9 +91,12 @@ addScene({x:flag.x,y:flag.y,r:100,once:true,when:()=>phase===1&&!ready&&t>=limit
 addScene({x:well.x,y:well.y,r:100,once:true,when:()=>phase===2&&!water,onEnter:()=>teachOnce('汲水','汲水：按 E，或单击画面',4)})
 // 以后的情景照这样挂（“守关门”“巡关塞口”的内容还没定，先不写）：
 // addScene({ x: 900, y: 300, r: 120, once: true, when: () => phase === 0, onEnter: () => panel('标题', '这一段的话', [['按钮', () => {}]]) })
-function encounter(dt){   // advance() 每帧最后调一次
+function encounter(){   // advance() 每帧最后调一次（它传来的 dt 不用：五分钟版把那个放快了 6 倍）
+ ledgerTick()
  if(phase===5)return
- const m=meet,dx=p.x-m.was.x,dy=p.y-m.was.y,step=Math.hypot(dx,dy),walking=walkKeys.some(k=>keys.has(k))
+ const m=meet,now=performance.now()/1000,dt=m.at?Math.min(.1,Math.max(0,now-m.at)):0   // dt：离上一帧过了多少秒真实时间
+ m.at=now
+ const dx=p.x-m.was.x,dy=p.y-m.was.y,step=Math.hypot(dx,dy),walking=walkKeys.some(k=>keys.has(k))
  m.was={x:p.x,y:p.y}
  if(step>40){m.v=0;m.idle=9}   // 瞬移（换场、自测摆位）不算走路
  else{m.v+=((dt>0?step/dt:0)-m.v)*Math.min(1,dt*12);if(step>.2){m.hx=dx/step;m.hy=dy/step}m.idle=m.v>15?0:m.idle+dt}
@@ -117,9 +121,37 @@ function encounter(dt){   // advance() 每帧最后调一次
   if(live){tip=m.tip.text;if(m.tip.name!=='走'||m.v>15)m.tip.left-=dt}
   if(!live||m.tip.left<=0)m.tip=null
  }
- notice=[t<m.toldEnd?m.told:'',tip].filter(Boolean).join('　·　');until=Infinity
+ notice=[now<m.toldEnd?m.told:'',tip].filter(Boolean).join('　·　');until=Infinity
  $('hint').style.display=notice?'':'none'
 }
+// ---- 事项：按 Tab 打开，再按收起（对话框开着时 Tab 留给对话框里的按钮换焦点，这里不接）----
+// 摆在左上角 HUD 下面。样子就是 index.html 里 aside 那一套（底色、边框、字色、字号照旧），这里只把它挪到 HUD 底下。
+// 上一行主线：这一阶段该做什么，带到下一个时刻的倒计时（五分钟版和右上角的钟一样除以 6）。
+// 下一行支线：老卒的家书（jobs：答应带信记“信托”，从军需吏那里取到记“信”，交还老卒记“信达”）。只有军令以前办得了；
+//     这件事在代码里没有铜钱报酬，送到以后写的是现成的那句“仔细收好了信”。
+// 顺带记 hurt（结算页“同袍受了伤”那句）：守城时每架云梯落下的那一下，冰没冻住、是同袍推下去的，就记一次。
+const ledger={el:document.createElement('aside'),open:false,html:'',wave:-1,saves:0,hurt:0}
+ledger.el.hidden=true
+if(location.search!=='?model')document.body.append(ledger.el)
+function ledgerTick(){   // encounter() 每帧一开头调；Tab 开关时也调一次
+ if(phase===2&&hit&&wave!==ledger.wave){ledger.wave=wave;if(saves===ledger.saves)ledger.hurt++;ledger.saves=saves}
+ const el=ledger.el,show=ledger.open&&phase<5
+ if(el.hidden===show)el.hidden=!show
+ if(!show)return
+ const left=Math.max(0,Math.ceil((limits[phase]-t)/(demoPace?6:1))),clock=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
+ const main=['军令之前：去关市走走',ready?'已报到，等候出战':'去赤旗下集合','汲水护墙，守到敌退','敌退了，回街上看看故人','去找'+people[3].name+'报平安'][phase]
+ const old=people[4].name+'的家书',camp='西南'+houses[4].name,done=jobs.has('信达')||phase>0
+ const side=jobs.has('信达')?old+' · 已送到，他仔细收好了信':phase>0?old+' · 没来得及送':jobs.has('信')?old+'：带回'+camp+'交给他':jobs.has('信托')?old+'：去西北'+houses[0].name+'找'+people[0].name+'取信':old+'：去'+camp+'找他'
+ const html='<small>主线</small>　'+main+' · '+clock+'<br>'+(done?'<small>支线　'+side+'</small>':'<small>支线</small>　'+side)
+ if(html!==ledger.html)el.innerHTML=ledger.html=html
+ const h=$('hud').getBoundingClientRect(),top=Math.round(h.bottom+h.top)+'px'   // 和 HUD 隔开的距离 = HUD 离屏幕顶边的距离
+ if(el.style.top!==top)el.style.top=top
+}
+addEventListener('keydown',e=>{
+ if(e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey||!box.hidden)return   // 对话框开着：Tab 照旧在按钮之间换焦点
+ e.preventDefault()
+ if(!e.repeat&&phase<5){ledger.open=!ledger.open;ledgerTick()}
+})
 c.addEventListener('pointerdown',e=>meet.press={x:e.clientX,y:e.clientY})
 c.addEventListener('click',e=>{const q=meet.press;if(q&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<6&&actionHere())interact()})
 function advance(dt){
@@ -132,7 +164,9 @@ function advance(dt){
  if(phase===3){yaw=Math.PI/2;Object.assign(p,{x:900,y:580});say('第七日 · 敌退。回街上看看故人吧。')}
  if(phase===4)say('去找小旗报平安，或继续回访街坊。')
  if(phase===5){
- const summary={contacts:seen.size,pours,saves}
+ // 结算页（map/settle.js）用：ate 吃过面；late 军令后没去赤旗报到、是传令兵带上城头的（ready 只在集合那段会变）；
+ // jobs 办过的事；hurt 冰没冻住、靠同袍推梯的次数（上面“事项”那段记的）
+ const summary={contacts:seen.size,pours,saves,ate:food>0,late:!ready,jobs:[...jobs],hurt:ledger.hurt}
  panel('七日之后 · 居庸关','《明史·罗通传》记载罗通汲水灌城，敌军七日后退走。<br>本局演绎 · 相识 '+seen.size+' 人，送水 '+pours+' 次，护墙 '+saves+' 次。'+(jobs.has('救治')?'老卒的伤口已包扎。':''),[['重游',()=>location.reload()]])
  if(parent!==window)parent.postMessage({type:'finishEvent',summary},self.origin==='null'?'*':location.origin)
  }}

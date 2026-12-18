@@ -8,6 +8,8 @@
 // 事件卡上的入口：事件包 content.js 的 entries（[{ label, query, ready }]）里 ready 是 true 的那几个，装进 events 的 entries
 // （map/packs.js 的 SH.events() 不带这一项，这里在登记内容时记下来）；没写 entries 就只有“入关”。点了哪个入口，进关城的网址就带它的 query，
 // “再守一次”用上一次进来时的同一个网址。后备地图屏也照这个显示。
+// 入关幕布上的引导字：事件包 content.js 的 loadingLines（几句字），也在登记内容时记下来，装进 events 的 loadingLines，由 map/host.js 显示。
+// 预取：山河图开场播完、玩家还在看地图时，趁空闲把关城要用的大文件按顺序取进浏览器缓存（只在 http(s) 下；见下面“预取”那一节）。
 // 网址参数（演示和测试用，别的参数不管）：
 //   ?noprologue=1                不播开头那一层
 //   ?event=<id>                  启动后直接定位到这个事件（打开事件卡）
@@ -28,17 +30,31 @@ window.SH = window.SH || {};
   let screen = null;    // 正在用的地图屏
   let mapEl = null;     // 地图屏的容器（铺满窗口）
   let round = 0;        // 第几次进关城；用来丢掉过时的结果
+  let entered = false;  // 这一页进过关城没有（预取用）
 
   SH.ready = false;
   SH.state = () => state;
 
-  // 事件包 content.js 里的 entries：登记内容时顺手记下来（index.html 里这个文件在 map/packs.js 后面，事件包在启动以后才加载）
+  // 事件包 content.js 里的 entries、loadingLines，清单（manifest）里的文件路径：登记时顺手记下来
+  // （index.html 里这个文件在 map/packs.js 后面，事件包在启动以后才加载）
   const entryLists = {};
+  const loadingLists = {};   // id → 入关幕布上的几句引导字（交给 map/host.js）
+  const packFiles = {};      // id → 清单里的文件路径（预取关城的动作、贴图时用）
   const register = SH.registerContent;
   if (typeof register === 'function') {
     SH.registerContent = function (id, content) {
       if (content && typeof content === 'object' && Array.isArray(content.entries)) entryLists[id] = content.entries;
+      if (content && typeof content === 'object' && Array.isArray(content.loadingLines)) loadingLists[id] = content.loadingLines;
       return register.apply(this, arguments);
+    };
+  }
+  const registerPack = SH.registerPack;
+  if (typeof registerPack === 'function') {
+    SH.registerPack = function (m) {
+      if (m && typeof m === 'object' && typeof m.id === 'string' && Array.isArray(m.files)) {
+        packFiles[m.id] = m.files.map(f => f && f.path).filter(p => typeof p === 'string' && p);
+      }
+      return registerPack.apply(this, arguments);
     };
   }
   // 事件卡上显示的入口：ready 是 true、有字的那几个 → [{ label, query }]；没写 entries 就只有“入关”
@@ -264,6 +280,7 @@ window.SH = window.SH || {};
     if (state !== 'map' && state !== 'settle') return;   // 已经在进了、或者在关城里
     const my = ++round;
     const how = { at: (opts && opts.at) || 0, query: (opts && opts.query) || '' };
+    entered = true;   // 预取还没开始的就不再开始；已经在取的接着取完
     callMap('hide');
     state = 'entering';
     let p;
@@ -312,6 +329,97 @@ window.SH = window.SH || {};
     }
   }
 
+  // ---------- 预取关城要用的大文件（只在 http(s) 下） ----------
+  // 关城（事件包的入口页，现在是 town/index.html）要加载约 31 MB 的脚本、动作和贴图，网上要等几秒到几十秒。
+  // 山河图开场播完、玩家还在看地图时，趁浏览器空闲，一个接一个地把它们取一遍（同源 fetch，读完就扔），存进浏览器缓存；
+  // 进关城时浏览器从缓存里拿（服务器回 304），不用再下载一遍。只预取第一个装上的事件。
+  // 清单：入口页里的每个 <script src>（按出现的先后），模块脚本 import 的文件（排在那个模块后面），
+  //       再加事件包清单（manifest）里入口文件夹下 motion/ 里的 .fbx 和 mountains.jpg。读不到、出错的跳过，不报错。
+  // 预取开始以前就进了关城：不再预取（关城自己加载，浏览器照样存进缓存）；取到一半进了关城：接着取完，不打断。
+  // 双击打开（file://）时不做。SH.prefetchState() → { phase, done, total }（给自测看），phase 是
+  //   'off'（不做）| 'waiting'（等开场播完）| 'running' | 'done' | 'skipped'（开始以前就进了关城）
+  const PREFETCH_AFTER = 4000;   // 开头那一层收掉以后（没播就从地图出来算起）再等这么久（地图开场 2.4 秒），再等浏览器空闲
+  const IMPORT_RE = /(?:^|[;\n}])\s*(?:import|export)\s*(?:[\w$*{}\s,]+?\s*from\s*)?['"](\.{1,2}\/[^'"\n]+)['"]/g;   // import … from './x.js'
+  const pf = { phase: 'off', done: 0, total: 0 };
+  SH.prefetchState = () => ({ phase: pf.phase, done: pf.done, total: pf.total });
+
+  const idle = fn => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 300));
+
+  // 取一个文件、读完（只为了让浏览器存进缓存）。asText：模块脚本要读出字来找 import。读不到返回 null
+  async function pull(url, asText) {
+    try {
+      const res = await fetch(url, { priority: 'low' });
+      if (!res.ok) return null;
+      if (asText) return await res.text();
+      if (res.body && typeof res.body.getReader === 'function') {
+        const reader = res.body.getReader();
+        while (!(await reader.read()).done) { /* 一块一块读掉，不留在内存里 */ }
+      } else await res.arrayBuffer();
+      return '';
+    } catch (e) { return null; }
+  }
+
+  async function prefetch(ev) {
+    pf.phase = 'running';
+    const entry = ev.entry.split(/[?#]/)[0];                  // town/index.html
+    const dir = entry.slice(0, entry.lastIndexOf('/') + 1);   // town/
+    const page = new URL(entry, location.href);
+    const list = [], seen = new Set();
+    // 排进清单（at：插在第几个；不给就排到最后）。别的网站的、已经排过的不排
+    const add = (url, isModule, at) => {
+      url.hash = '';
+      if (url.origin !== location.origin || seen.has(url.href)) return false;
+      seen.add(url.href);
+      list.splice(at == null ? list.length : at, 0, { url: url.href, isModule: isModule });
+      return true;
+    };
+    const html = await pull(page.href, true);
+    if (html) {
+      new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script[src]').forEach(s => {
+        try { add(new URL(s.getAttribute('src'), page), (s.getAttribute('type') || '').trim().toLowerCase() === 'module'); }
+        catch (e) { /* 写坏的地址跳过 */ }
+      });
+    }
+    (packFiles[ev.id] || []).forEach(p => {
+      if ((p.startsWith(dir + 'motion/') && /\.fbx$/i.test(p)) || p === dir + 'mountains.jpg') add(new URL(p, location.href), false);
+    });
+    pf.total = list.length;
+    for (let i = 0; i < list.length; i++) {
+      await new Promise(r => idle(r));
+      const it = list[i];
+      const text = await pull(it.url, it.isModule);
+      if (it.isModule && text) {
+        let m, at = i + 1;
+        IMPORT_RE.lastIndex = 0;
+        while ((m = IMPORT_RE.exec(text))) {
+          try { if (add(new URL(m[1], it.url), true, at)) at++; } catch (e) { /* 跳过 */ }
+        }
+        pf.total = list.length;
+      }
+      pf.done = i + 1;
+    }
+    pf.phase = 'done';
+  }
+
+  // 等开头那一层收掉、地图开场播完，再等一会儿、等浏览器空闲，开始预取
+  function schedulePrefetch() {
+    if (!/^https?:$/.test(location.protocol) || typeof fetch !== 'function' || typeof DOMParser !== 'function') return;
+    const ev = events.find(e => e.installed && typeof e.entry === 'string' && e.entry);
+    if (!ev) return;
+    if (entered) { pf.phase = 'skipped'; return; }
+    pf.phase = 'waiting';
+    const go = () => idle(() => {
+      if (entered) { pf.phase = 'skipped'; return; }
+      prefetch(ev).catch(() => { pf.phase = 'done'; });
+    });
+    const wait = () => {
+      if (entered) { pf.phase = 'skipped'; return; }
+      if (SH.Prologue && typeof SH.Prologue.playing === 'function' && SH.Prologue.playing()) setTimeout(wait, 500);
+      else setTimeout(go, PREFETCH_AFTER);
+    };
+    wait();
+  }
+
   // ---------- 启动 ----------
   function boot() {
     Promise.resolve()
@@ -319,10 +427,15 @@ window.SH = window.SH || {};
       .catch(report)
       .then(() => {
         try { events = SH.events(); } catch (e) { report(e); events = []; }
-        events.forEach(ev => { if (ev.installed) ev.entries = entriesOf(ev.id); });
+        events.forEach(ev => {
+          if (!ev.installed) return;
+          ev.entries = entriesOf(ev.id);
+          ev.loadingLines = loadingLists[ev.id] || [];
+        });
         try { mountMap(); state = 'map'; } catch (e) { report(e); }
         try { startMap(); } catch (e) { report(e); }
         try { handleParams(); } catch (e) { report(e); }
+        try { schedulePrefetch(); } catch (e) { console.error(e); }
       })
       .catch(report)
       .then(() => { SH.ready = true; });

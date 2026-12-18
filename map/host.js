@@ -6,10 +6,13 @@
 //     event 来自 SH.events()（要有 id、version、entry、title）；at 不是 0 时网址上加 &at=；
 //     query 是事件卡上那个入口的参数（content.js 的 entries，比如“五分钟版”的 'pace=demo'），不是空的就接在网址最后；
 //     onReveal() 在撤掉幕布、关城露出来的那一刻调用。
+//     event.loadingLines（可以没有）：幕布上标题、年份下面一句一句淡入的几句引导字（事件包 content.js 的 loadingLines，
+//     map/app.js 登记内容时记下来）；样子在 map/theme.css 的 .sh-curtain__line。
+//   幕布淡完、完全收起的那一刻，给关城发一条 {type:'shown'}（关城收到它才开始播开场镜头）。
 //   SH.Host.stop()           立刻收掉这一局（结果当成 exit）
 //   SH.Host.status()         现在的样子（给自测看）：{ phase: 'idle'|'curtain'|'failed'|'running'|'ending', revealedBy: null|'ready'|'load' }
 //   SH.Host.timeoutMs        多久既没收到 ready 也没等到 load，就显示“关城没有打开”（默认 60000：真关城的贴图写在 js 里，
-//                            这台电脑上从点“入关”到露出来要 4 到 38 秒；等的时候幕布上只有标题和年份，不出报错的字。自测可以改小）
+//                            这台电脑上从点“入关”到露出来要 4 到 38 秒；等的时候幕布上只有标题、年份和几句引导字，不出报错的字。自测可以改小）
 //   SH.Host.readSummary(x)   把关城发来的 summary 读成三个非负整数，别的字段放进 extra
 // 进去之前先盖一层“入关”幕布；收到 {type:'ready'} 或 iframe load 之后再过 600 毫秒（哪个先到用哪个）撤掉。
 // 超时显示了“关城没有打开”以后，如果关城又打开了，照样撤幕布让玩家进去（网慢时不至于白白卡住）。
@@ -71,6 +74,13 @@ window.SH = window.SH || {};
     clearTimeout(s.revealTimer);
   }
 
+  // 幕布完全收起：告诉关城“已经看得见了”（同源；双击打开时 origin 是 'null'，只能用 '*'）
+  function tellShown(s) {
+    if (s.done || !s.frame) return;
+    try { s.frame.contentWindow.postMessage({ type: 'shown' }, self.origin === 'null' ? '*' : location.origin); }
+    catch (e) { /* 关城已经没了 */ }
+  }
+
   // 撤幕布，关城露出来
   function reveal(s, why) {
     if (s.done || s.phase === 'running') return;
@@ -79,7 +89,7 @@ window.SH = window.SH || {};
     s.revealedBy = why;
     const c = s.curtain;
     c.classList.add('is-leaving');
-    setTimeout(() => c.remove(), FADE_MS);
+    setTimeout(() => { c.remove(); tellShown(s); }, FADE_MS);
     giveFocus(s);
     if (s.onReveal) {
       try { s.onReveal(); } catch (e) { console.error(e); }
@@ -143,6 +153,17 @@ window.SH = window.SH || {};
       const inner = el('div', 'sh-panel sh-curtain__inner');   // 和关城的面板一样
       inner.appendChild(el('div', 'sh-title sh-curtain__title', event.title || ''));
       if (event.dateText) inner.appendChild(el('div', 'sh-small sh-curtain__date', event.dateText));
+      // 几句引导字：关城的小字，一句一句淡入（第几句写进 --i，theme.css 按它排先后）
+      const lines = (Array.isArray(event.loadingLines) ? event.loadingLines : []).filter(t => typeof t === 'string' && t);
+      if (lines.length) {
+        const box = el('div', 'sh-curtain__lines');
+        lines.forEach((t, i) => {
+          const p = el('p', 'sh-small sh-curtain__line', t);
+          p.style.setProperty('--i', String(i));
+          box.appendChild(p);
+        });
+        inner.appendChild(box);
+      }
       const failText = el('p', 'sh-curtain__fail', '关城没有打开');
       failText.hidden = true;
       inner.appendChild(failText);
