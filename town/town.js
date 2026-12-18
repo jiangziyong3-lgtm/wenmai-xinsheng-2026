@@ -258,8 +258,33 @@ function move(dt){
  }
  if(dt>0)gait.actual+=(Math.min(400,Math.hypot(p.x-from.x,p.y-from.y)/dt)-gait.actual)*(1-Math.exp(-18*dt))
 }
-onkeydown=e=>{let key=e.key.toLowerCase();keys.add(key);if(e.repeat)return;if(key==='e')interact();if(walkKeys.includes(key)&&!box.hidden&&phase!==5&&!paused)closeBox();if(key==='i'&&!paused&&phase!==2&&phase!==5){if(!box.hidden)closeBox();else panel('行囊与见闻',[...jobs].filter(j=>!(['旧桶','修桶'].includes(j)&&jobs.has('还桶'))).join(' · ')||'尚无记录。')}if(key==='escape'){if(phase!==5){if(!box.hidden)closeBox();else paused=!paused}}}
-onkeyup=e=>keys.delete(e.key.toLowerCase())
+// Physical codes survive IME composition, Caps Lock and non-Latin layouts.
+function gameKey(e){
+ if(/^Key[A-Z]$/.test(e.code))return e.code.slice(3).toLowerCase()
+ if(/^Shift(Left|Right)$/.test(e.code))return 'shift'
+ if(/^Arrow/.test(e.code))return e.code.toLowerCase()
+ return (e.key||'').toLowerCase()
+}
+function gameDown(e){
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ const key=gameKey(e)
+ if(walkKeys.includes(key)||key==='arrowleft'||key==='arrowright')e.preventDefault?.()
+ keys.add(key)
+ if(e.repeat)return
+ if(key==='e')interact();if(walkKeys.includes(key)&&!box.hidden&&phase!==5&&!paused)closeBox();if(key==='i'&&!paused&&phase!==2&&phase!==5){if(!box.hidden)closeBox();else panel('行囊与见闻',[...jobs].filter(j=>!(['旧桶','修桶'].includes(j)&&jobs.has('还桶'))).join(' · ')||'尚无记录。')}if(key==='escape'){if(phase!==5){if(!box.hidden)closeBox();else paused=!paused}}}
+window.addEventListener('keydown',gameDown)
+window.addEventListener('keyup',e=>keys.delete(gameKey(e)))
+c.tabIndex=-1
+c.style.outline='none'
+c.addEventListener('pointerdown',()=>c.focus({preventScroll:true}))
+window.addEventListener('message',e=>{
+ if(parent===window||e.source!==parent||e.origin!==self.origin)return
+ const d=e.data
+ if(d?.type==='shown'){c.focus({preventScroll:true});return}
+ if(d?.type!=='moveKey'||!/^Key[WASD]$/.test(d.code))return
+ if(d.down)gameDown(d)
+ else keys.delete(gameKey(d))
+})
 onblur=()=>keys.clear()
 let last=performance.now()
 document.onvisibilitychange=()=>{last=performance.now();keys.clear()}

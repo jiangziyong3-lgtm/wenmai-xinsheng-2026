@@ -89,7 +89,7 @@ window.SH = window.SH || {};
     s.revealedBy = why;
     const c = s.curtain;
     c.classList.add('is-leaving');
-    setTimeout(() => { c.remove(); tellShown(s); }, FADE_MS);
+    setTimeout(() => { c.remove(); giveFocus(s); tellShown(s); }, FADE_MS);
     giveFocus(s);
     if (s.onReveal) {
       try { s.onReveal(); } catch (e) { console.error(e); }
@@ -112,6 +112,8 @@ window.SH = window.SH || {};
     clearTimers(s);
     window.removeEventListener('message', s.onMessage);
     window.removeEventListener('focus', s.onFocus);
+    window.removeEventListener('keydown',s.onMoveKey,true);
+    window.removeEventListener('keyup',s.onMoveKey,true);
     document.removeEventListener('pointerdown', s.onFocus, true);
     const frame = s.frame;
     frame.removeEventListener('load', s.onLoad);
@@ -185,6 +187,16 @@ window.SH = window.SH || {};
         else if (d.type === 'exitEvent') end(s, { type: 'exit' });
       };
       s.onFocus = () => giveFocus(s);
+      // A parent control can retain focus after the curtain or an app switch.
+      s.onMoveKey = e => {
+        if(s.done || s.phase!=='running' || !/^Key[WASD]$/.test(e.code))return;
+        if(e.altKey||e.metaKey||e.ctrlKey||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;
+        e.preventDefault();
+        if(e.type==='keydown')giveFocus(s);
+        frame.contentWindow?.postMessage({type:'moveKey',code:e.code,down:e.type==='keydown',repeat:e.repeat},self.origin==='null'?'*':location.origin);
+      };
+      window.addEventListener('keydown',s.onMoveKey,true);
+      window.addEventListener('keyup',s.onMoveKey,true);
       s.onLoad = () => {
         if (s.done) return;
         clearTimeout(s.failTimer);
