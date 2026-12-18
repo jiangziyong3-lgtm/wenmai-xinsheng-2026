@@ -199,8 +199,8 @@ function move(dt){
  const want=Math.hypot(dx,dy)>.01,aim=want?Math.atan2(dx,dy):talking&&focus?Math.atan2(focus.x-p.x,focus.y-p.y):gait.face
  const turn=angleGap(aim,gait.face)
  gait.face=angleGap(gait.face+Math.sign(turn)*Math.min(Math.abs(turn)*(1-Math.exp(-11*dt)),13*dt),0)
- const top=want?(keys.has('shift')?235:138)*Math.max(0,.5+.5*Math.cos(turn)):0
- gait.speed=spring(gait.speed,top,gait,'rate',top>gait.speed?(gait.speed>125?.24:.16):.12,dt)
+ const top=want?(keys.has('shift')?154:56)*Math.max(0,.5+.5*Math.cos(turn)):0
+ gait.speed=spring(gait.speed,top,gait,'rate',top>gait.speed?(gait.speed>53?.24:.16):.12,dt)
  const speed=gait.speed*dt,from={x:p.x,y:p.y};dx=Math.sin(gait.face);dy=Math.cos(gait.face)
  if(!talking&&phase!==2)people.forEach((n,i)=>{if(n===focus)return;
  if(phase===1&&[3,7,9,11].includes(i)){let tx=1220+[3,7,9,11].indexOf(i)*72,ty=470
@@ -228,5 +228,24 @@ onblur=()=>keys.clear()
 let last=performance.now()
 document.onvisibilitychange=()=>{last=performance.now();keys.clear()}
 const demoPace=new URLSearchParams(location.search).get('pace')==='demo'
-function frame(now){let dt=Math.max(0,(now-last)/1000);last=now;advance(dt*(demoPace?6:1));move(Math.min(dt,.045));draw();requestAnimationFrame(frame)}
+// Avoid stuck movement after alt-tab and time jumps on resume.
+window.addEventListener('blur',()=>keys.clear())
+document.addEventListener('visibilitychange',()=>{keys.clear();last=performance.now()})
+function marchHint(){
+ if(!demoPace||paused||!box.hidden)return ''
+ if(phase===0&&dist(p,{x:900,y:580})>1700)return 'G 随队进街市'
+ if(phase===1&&dist(p,flag)>110)return 'G 随队至赤旗'
+ return ''
+}
+window.addEventListener('keydown',e=>{
+ if(e.code!=='KeyG'||e.repeat||!marchHint())return
+ const dest=phase===1?{x:flag.x-65,y:flag.y}:{x:900,y:580}
+ Object.assign(p,dest);keys.clear();yaw=Math.PI/2;pitch=.07
+ gait.face=Math.PI-yaw;gait.speed=gait.actual=gait.rate=0
+ camRig.intro=99;camRig.radius=166
+ say(phase===1?'已到赤旗旁，按 E 报到':'东街已到，走近停下可交谈')
+})
+function frame(now){let dt=Math.max(0,(now-last)/1000);last=now;advance(dt*(demoPace?6:1));let remaining=Math.min(dt,.12)
+ while(remaining>0){const step=Math.min(remaining,1/60);move(step);remaining-=step}
+ draw();requestAnimationFrame(frame)}
 // Start after scene initialization

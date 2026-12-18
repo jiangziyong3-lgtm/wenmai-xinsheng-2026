@@ -82,7 +82,10 @@ for(let x of [405,1270,1720]){
  part(street,x,115,z,2,53,70,0x4b3029)
  }
 }
-encampment();landscape();batch(street);setupRadar()
+encampment();landscape();batch(street)
+street.updateMatrixWorld(true)
+street.traverse(o=>{if(o.isInstancedMesh){o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false}})
+setupRadar()
 const cast=[guard(p,-1),...people.map((n,i)=>guard(n,i))]
 for(const actor of cast)actor.r.traverse(m=>{if(m.isMesh&&!m.material.transparent){m.castShadow=true;m.receiveShadow=true}})
 const walls3=bays.map(x=>{
@@ -135,6 +138,14 @@ function talkShot(o,side,fight){
  const far=Math.hypot(fx-x,fz-z)
  o.pos.set(x,y,z);o.look.set(x+Math.sin(look)*far,fy,z+Math.cos(look)*far)
 }
+const crowdView=new T.Frustum(),viewProjection=new T.Matrix4(),bodyBounds=new T.Sphere(new T.Vector3(),57)
+const hudCache={}
+function paintText(id,value){
+ if(hudCache[id]===value)return
+ hudCache[id]=value
+ if(id==='hud')$(id).innerHTML=value
+ else $(id).textContent=value
+}
 function draw(){
  if(c.width!==innerWidth||c.height!==innerHeight){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
  wind();sun.target.position.set(p.x,groundY(p.x,p.y),p.y);sun.position.set(p.x-450,groundY(p.x,p.y)+710,p.y-530)
@@ -181,11 +192,11 @@ function draw(){
  if(Math.hypot(p.x-R.x,p.y-R.z)>220){R.x=p.x;R.z=p.y;R.y=ground;R.vx=R.vy=R.vz=0}
  R.x=spring(R.x,p.x,R,'vx',.11,dt);R.z=spring(R.z,p.y,R,'vz',.11,dt);R.y=spring(R.y,ground,R,'vy',.18,dt)
  // 走动时慢慢转回人物身后：横着走转得最快，朝镜头走不转
- if(!talkNow&&!drag&&clock-R.lastDrag>1&&R.intro>=3&&gait.actual>20)yaw+=Math.sin(angleGap(Math.PI-gait.face,yaw))*.6*Math.min(1.7,gait.actual/138)*dt
+ if(!talkNow&&!drag&&clock-R.lastDrag>1&&R.intro>=3&&gait.actual>20)yaw+=Math.sin(angleGap(Math.PI-gait.face,yaw))*.6*Math.min(1.7,gait.actual/90)*dt
  let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=166
  for(let i=8;i<=166;i+=4){
  let x=R.x-sx*i,z=R.z-sz*i
- if(!fight&&inHouse(x,z)){radius=Math.max(8,i-6);break}
+ if(!fight&&(inHouse(x,z)||gateSolid(x,z))){radius=Math.max(8,i-6);break}
  }
  R.radius=radius<R.radius?radius:R.radius+(radius-R.radius)*(1-Math.exp(-2.5*dt));radius=R.radius
  const F=R.F;F.pos.set(R.x-sx*radius,R.y+53+radius*Math.tan(pitch),R.z-sz*radius)
@@ -220,13 +231,29 @@ function draw(){
  walls3.forEach((o,i)=>o.material.color.set(ice[i]>t?0xbdeaff:0x9e9e9e))
  marker.position.x=ladder.position.x=bays[attack()];ladder.rotation.z=hit?1.4:0;marker.visible=!hit
  }
- $("hint").hidden=!box.hidden;renderer.render(scene,cam)
+ cam.updateMatrixWorld()
+ crowdView.setFromProjectionMatrix(viewProjection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+ for(let i=1;i<cast.length;i++){
+  const root=cast[i].r
+  if(!root.visible)continue
+  const range=root.position.distanceToSquared(cam.position)
+  const low=range>(root.userData.low?240:280)**2&&cast[i].n!==focus
+  if(low!==root.userData.low){
+   root.userData.low=low
+   for(const item of root.userData.lods||[])item.mesh.geometry=low?item.coarse:item.full
+  }
+  bodyBounds.center.copy(root.position);bodyBounds.center.y+=32
+  if(!crowdView.intersectsSphere(bodyBounds)&&range>220*220)root.visible=false
+ }
+ if($("hint").hidden===box.hidden)$("hint").hidden=!box.hidden
+ renderer.render(scene,cam)
  let destination=fight?(water?{x:bays[attack()],y:390}:well):flag
  let angle=Math.atan2(destination.x-p.x,p.y-destination.y)-yaw
  let arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
- $('hud').innerHTML='<small>居 庸 七 日　 /　 '+labels[phase]+'</small><br>'+(fight?(water?'送水至第 '+(attack()+1)+' 段':'井边汲水')+' '+arrow+'　护墙 '+saves:phase===1?'赤旗 '+arrow+'　'+(ready?'已报到':'集合'):money+' 文　相识 '+seen.size+' 人')
- $('hint').textContent=t<until?notice:fight?'E 汲水 / 泼水　·　提前两秒结冰':target?'E 交谈 · '+target.name:phase===1?'东街赤旗 · E 报到':'WASD 移动　M 地图　Shift 跑　E 互动　I 行囊'
- $('clock').textContent=(demoPace?time(t/6)+' / 05:00':time(t)+' / 30:00　')+(paused?'继续':'暂停')
+ paintText('hud','<small>居 庸 七 日　 /　 '+labels[phase]+'</small><br>'+(fight?(water?'送水至第 '+(attack()+1)+' 段':'井边汲水')+' '+arrow+'　护墙 '+saves:phase===1?'赤旗 '+arrow+'　'+(ready?'已报到':'集合'):money+' 文　相识 '+seen.size+' 人'))
+ const march=marchHint()
+ paintText('hint',(march?march+'　·　':'')+(t<until?notice:fight?'E 汲水 / 泼水　·　提前两秒结冰':target?'E 交谈 · '+target.name:phase===1?'东街赤旗 · E 报到':'WASD 移动　M 地图　Shift 跑　E 互动　I 行囊'))
+ paintText('clock',(demoPace?time(t/6)+' / 05:00':time(t)+' / 30:00　')+(paused?'继续':'暂停'))
 }
 if(location.search!=='?model')requestAnimationFrame(frame)
 if(location.search==='?model'){
