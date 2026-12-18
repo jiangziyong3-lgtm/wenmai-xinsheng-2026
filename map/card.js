@@ -1,11 +1,13 @@
 // 事件卡（贴在画面右侧的窄面板）和史料面板（盖在地图上的一层，引文竖排、一列一列淡入）。由 map/screen.js 驱动。
 // 用法：
-//   const card = SH.Card.create(root, { onEnter(id, { at }), onSources(id), onClose() });
-//   card.setEvent(ev)            按 events 里的一项填字（字全部来自 ev）
+//   const card = SH.Card.create(root, { onEnter(id, { at, query }), onSources(id), onClose() });
+//   card.setEvent(ev)            按 events 里的一项填字（字全部来自 ev）。入口按钮按 ev.entries（[{ label, query }]，map/app.js 从事件包
+//                                content.js 的 entries 里挑出 ready 的那几个）一个一个排，长相都和“入关”一样；没有 ev.entries 就只有“入关”。
+//                                点了哪个，onEnter 就带上它的 query（“入关”没有 query）
 //   card.setProgress(p)          0 收起 → 1 完全滑进来（定位动画逐帧调用，没有过渡）
 //   card.open()、card.close()    带过渡的滑进、滑出；card.isOpen()、card.event()
 //   card.openSources()、card.closeSources()、card.sourcesOpen()；card.settle()：史料的淡入直接到头
-// 画面上的字只有：events 里来的字、入关、史料、未安装。关闭记号是两条细线，不是字。
+// 画面上的字只有：events 里来的字（包括入口按钮上的字）、入关、史料、未安装。关闭记号是两条细线，不是字。
 // 样子和关城一样（map/theme.css 第一块）：卡片和史料是 .sh-panel，标题 .sh-title，次要的字 .sh-small，两个按钮都是普通的 .sh-btn。
 window.SH = window.SH || {};
 (function () {
@@ -40,10 +42,10 @@ window.SH = window.SH || {};
     const role = el('div', 'sh-small shm-card-line');
     const chapters = el('div', 'shm-card-chapters');
     const actions = el('div', 'shm-card-actions');
-    const enter = el('button', 'sh-btn sh-btn--primary shm-enter', '入关');
     const src = el('button', 'sh-btn shm-src-btn', '史料');
-    enter.type = src.type = 'button';
-    actions.append(enter, src);
+    src.type = 'button';
+    actions.append(src);
+    let enters = [];   // 入口按钮（setEvent 时重排），排在“史料”前面
     box.append(close, title, flag, date, place, role, chapters, actions);
     root.appendChild(box);
 
@@ -90,7 +92,15 @@ window.SH = window.SH || {};
           chapters.appendChild(b);
         });
       }
-      enter.style.display = e.installed ? '' : 'none';
+      enters.forEach(b => b.remove());
+      const list = !e.installed ? [] : Array.isArray(e.entries) ? e.entries : [{ label: '入关' }];
+      enters = list.map(x => {
+        const b = el('button', 'sh-btn sh-btn--primary shm-enter', x.label);
+        b.type = 'button';
+        b.addEventListener('click', () => go(x.query));
+        actions.insertBefore(b, src);
+        return b;
+      });
       src.style.display = Array.isArray(e.sources) && e.sources.length ? '' : 'none';
     };
     card.event = () => ev;
@@ -115,12 +125,12 @@ window.SH = window.SH || {};
     apply(0, false);
 
     close.addEventListener('click', () => { card.close(); opts.onClose && opts.onClose(); });
-    enter.addEventListener('click', () => {
+    function go(query) {
       if (!ev || !ev.installed) return;
       const ch = Array.isArray(ev.chapters) ? ev.chapters : [];
       const at = ch.length > 1 ? (ch[sel] && ch[sel].at) || 0 : 0;
-      opts.onEnter && opts.onEnter(ev.id, { at });
-    });
+      opts.onEnter && opts.onEnter(ev.id, query ? { at, query } : { at });
+    }
     src.addEventListener('click', () => card.openSources());
 
     // ----- 史料 -----

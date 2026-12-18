@@ -1,13 +1,15 @@
 // =============================================================
 // 关城的“宿主”：把事件包的入口页（关城）装进一个铺满窗口的 iframe，等它结束，再交回给流程（map/app.js）。
-//   SH.Host.start(event, { at, onReveal }) → Promise，结果是下面两种之一：
+//   SH.Host.start(event, { at, query, onReveal }) → Promise，结果是下面两种之一：
 //       { type: 'finish', summary: { contacts, pours, saves, extra } }   关城打完了（同一局只认第一次）
 //       { type: 'exit' }       玩家中途回地图；或者关城没打开，玩家点了“回到山河”
 //     event 来自 SH.events()（要有 id、version、entry、title）；at 不是 0 时网址上加 &at=；
+//     query 是事件卡上那个入口的参数（content.js 的 entries，比如“五分钟版”的 'pace=demo'），不是空的就接在网址最后；
 //     onReveal() 在撤掉幕布、关城露出来的那一刻调用。
 //   SH.Host.stop()           立刻收掉这一局（结果当成 exit）
 //   SH.Host.status()         现在的样子（给自测看）：{ phase: 'idle'|'curtain'|'failed'|'running'|'ending', revealedBy: null|'ready'|'load' }
-//   SH.Host.timeoutMs        多久既没收到 ready 也没等到 load，就显示“关城没有打开”（默认 10000；自测可以改小）
+//   SH.Host.timeoutMs        多久既没收到 ready 也没等到 load，就显示“关城没有打开”（默认 60000：真关城的贴图写在 js 里，
+//                            这台电脑上从点“入关”到露出来要 4 到 38 秒；等的时候幕布上只有标题和年份，不出报错的字。自测可以改小）
 //   SH.Host.readSummary(x)   把关城发来的 summary 读成三个非负整数，别的字段放进 extra
 // 进去之前先盖一层“入关”幕布；收到 {type:'ready'} 或 iframe load 之后再过 600 毫秒（哪个先到用哪个）撤掉。
 // 超时显示了“关城没有打开”以后，如果关城又打开了，照样撤幕布让玩家进去（网慢时不至于白白卡住）。
@@ -40,14 +42,15 @@ window.SH = window.SH || {};
     return { contacts: toCount(obj.contacts), pours: toCount(obj.pours), saves: toCount(obj.saves), extra: extra };
   }
 
-  // 入口 + ?pack=…&v=…(&at=…)；入口自己带了 ? 就接在后面
-  function buildSrc(event, at) {
+  // 入口 + ?pack=…&v=…(&at=…)(&query)；入口自己带了 ? 就接在后面。query 按网址的写法重新编码一次
+  function buildSrc(event, at, query) {
     let entry = String(event.entry || '');
     let hash = '';
     const i = entry.indexOf('#');
     if (i >= 0) { hash = entry.slice(i); entry = entry.slice(0, i); }
+    const extra = query ? new URLSearchParams(String(query)).toString() : '';
     const q = 'pack=' + encodeURIComponent(event.id) + '&v=' + encodeURIComponent(event.version || '')
-      + (at ? '&at=' + encodeURIComponent(at) : '');
+      + (at ? '&at=' + encodeURIComponent(at) : '') + (extra ? '&' + extra : '');
     return entry + (entry.indexOf('?') >= 0 ? '&' : '?') + q + hash;
   }
 
@@ -175,7 +178,7 @@ window.SH = window.SH || {};
       document.addEventListener('pointerdown', s.onFocus, true);
       frame.addEventListener('load', s.onLoad);
 
-      frame.src = buildSrc(event, opts.at);
+      frame.src = buildSrc(event, opts.at, opts.query);
       root.appendChild(frame);
       root.appendChild(curtain);
       document.body.appendChild(root);
@@ -184,7 +187,7 @@ window.SH = window.SH || {};
   }
 
   SH.Host = {
-    timeoutMs: 10000,
+    timeoutMs: 60000,
     start: start,
     stop: function () { if (session) end(session, { type: 'exit' }, true); },
     status: function () {

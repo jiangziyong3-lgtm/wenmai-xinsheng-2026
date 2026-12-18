@@ -4,6 +4,7 @@
 //   SH.MapScreen.show({ focus, instant })   第一次 show 且没有 instant：播开场；instant + focus：直接停在那个事件上、卡片开着
 //   SH.MapScreen.hide()                     停止一切绘制和计时并隐藏
 //   SH.MapScreen.locate(id)                 播“定位到这个事件”（约 3.2 秒），结束时事件卡开着
+//   SH.MapScreen.yearPoint(year)            时间轴上这一年在页面上的位置 { x, y }（给开头那一层 map/prologue.js 用）
 //   SH.MapScreen.debug = { settle(), state(), freeze(毫秒), era(名字), eraPoint(名字), sources(), perf() }   测试和截图用
 //     state() 里的 anim 是正在播的动画名（'intro' / 'locate' / null），moving 是地图或时间轴还在动（惯性、缩放），
 //     span 是时间轴上看得见的那一段有多少年
@@ -222,6 +223,8 @@ window.SH = window.SH || {};
   }
 
   // ---------- 循环：在动的时候每帧画，不动的时候每秒 20 帧 ----------
+  // 开场、定位这些按时间播的动画（anim.t）用真实经过的时间：机器慢、每秒只有两三帧时也按原来的秒数播完
+  // （最多算 0.5 秒一帧，切到后台再回来不至于一下跳完）；拖动惯性、滚轮缓动这些物理的仍用夹到 0.1 秒的 dt。
   function wake() {
     if (!visible) return;
     if (timer) { clearTimeout(timer); timer = 0; }
@@ -230,12 +233,13 @@ window.SH = window.SH || {};
   function frame(now) {
     raf = 0;
     if (!visible) return;
-    const dt = last ? clamp((now - last) / 1000, 0, 0.1) : 1 / 60;
+    const real = last ? clamp((now - last) / 1000, 0, 0.5) : 1 / 60;
+    const dt = Math.min(real, 0.1);
     last = now;
     if (anim) {
       if (frozen != null) anim.apply(Math.min(frozen, anim.dur));
       else {
-        anim.t += dt * 1000;
+        anim.t += real * 1000;
         if (anim.t >= anim.dur) settleAnim(); else anim.apply(anim.t);
       }
     }
@@ -292,8 +296,18 @@ window.SH = window.SH || {};
     startAnim(locateAnim(ev));
   }
 
+  // 时间轴上这一年在页面上的位置 { x, y }（刻尺上那一点）。时间轴正在从底下升上来时，给的是它停稳以后的位置。
+  // 还没 show 过、这一年不在看得见的那一段里：null
+  function yearPoint(year) {
+    const p = tl && lastSize && tl.yearPoint(year);
+    if (!p) return null;
+    const r = tlCv.getBoundingClientRect(), tf = getComputedStyle(tlWrap).transform;
+    const m = tf && tf !== 'none' ? new DOMMatrixReadOnly(tf) : null;
+    return { x: r.left - (m ? m.e : 0) + p.x, y: r.top - (m ? m.f : 0) + p.y };
+  }
+
   SH.MapScreen = {
-    mount, show, hide, locate,
+    mount, show, hide, locate, yearPoint,
     debug: {
       // 正在播的动画（开场、定位、时间轴缩放、镜头惯性）直接跳到结尾；史料面板的淡入也直接到头
       settle() {

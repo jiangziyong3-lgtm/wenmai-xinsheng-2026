@@ -12,9 +12,9 @@ SH.registerPack({
     "town"
   ],
   "files": [
-    {"path":"packs/ming-juyong-1449/SOURCES.md","bytes":2962,"sha256":"5ed0b0267cd334abc3b13a5faf80a8c3caa1a2bbfb5633e5981e95fc7a34b5eb"},
-    {"path":"packs/ming-juyong-1449/content.js","bytes":1502,"sha256":"1ee85e173d7eeb272c92f48d241310f625e985ad6fef5e40d6fe53b6a97fffec"}
+    {"path":"packs/ming-juyong-1449/SOURCES.md","bytes":3524,"sha256":"5c7119f6d8b149cd6766839b65d0e48101ca44cee990de354816e154a8138e37"},
+    {"path":"packs/ming-juyong-1449/content.js","bytes":2858,"sha256":"13a35b43b4e266429b791698c3f82fdace269bc82ad3dc723864ac9a4a319f61"}
   ],
-  "totalBytes": 4464,
-  "generated": "2026-12-18T15:16:56Z"
+  "totalBytes": 6382,
+  "generated": "2026-12-18T15:41:22Z"
 });

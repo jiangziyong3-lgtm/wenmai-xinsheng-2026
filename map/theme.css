@@ -85,7 +85,7 @@ h1.sh-title, h2.sh-title, h3.sh-title { margin: 0; font-size: inherit; }
   position: absolute;
   right: calc(var(--shm-u) * 40px);
   top: calc((100% - var(--shm-u) * 112px) / 2 + var(--shm-u) * 4px);
-  width: 300px;
+  width: 330px;   /* 三个入口（入关、五分钟版、史料）放得进一行 */
   transform: translate(112%, -50%);
   opacity: 0;
   visibility: hidden;

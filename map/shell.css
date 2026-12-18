@@ -115,27 +115,23 @@ h1.sh-title, h2.sh-title, h3.sh-title { margin: 0; font-size: inherit; }
 }
 .sh-settle__ref { margin: 0; animation: sh-fade .8s ease both; }
 
-.sh-settle__nums {
-  flex: 1;
-  margin: 8px 0;
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: center;
-  align-content: center;
-  align-items: baseline;
-  gap: clamp(4px, 1.6vh, 14px) clamp(16px, 2.2vw, 28px);
+/* 左半边“你的半天”：几行短句，一行一句，左对齐，整段在面板里上下居中、左右居中；字距正常。
+   字号随窗口变，但最长那一句（17 个字）在 900×600 上也放得下一行 */
+.sh-settle__lines {
+  margin: auto 0;
+  padding: 8px 0;
   text-align: left;
+  font-size: clamp(17px, min(3.1vh, 2.1vw), 22px);
+  line-height: 1.9;
 }
-.sh-settle__row { display: contents; }
-.sh-settle__value { margin: 0; display: flex; align-items: baseline; gap: 10px; }
-.sh-settle__num {   /* 三个数是画面上最显眼的东西 */
-  min-width: 2.2ch;
-  text-align: right;
-  font-size: clamp(44px, 9.5vh, 76px);
+.sh-settle__line { margin: 0; animation: sh-fade .6s ease both; }
+.sh-settle__last { margin-top: .8em; color: var(--sh-ink-dim, #b7cfba); }   /* 最后一行“史书没有记下这些。”和上面隔开一点，用关城小字的颜色 */
+.sh-settle__num {   /* 句子里的数字：比别的字大一档，是左边最显眼的东西；字体和时间轴上的年份一样（数字一样高） */
+  font-family: var(--sh-font-num, "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif);
+  font-size: 1.5em;
   line-height: 1;
   color: var(--sh-gold);
 }
-.sh-settle__note { margin: 0; }
 .sh-settle__actions { position: absolute; left: clamp(24px, 6vw, 96px); bottom: clamp(20px, 4.5vh, 40px); display: flex; animation: sh-fade .7s ease both; }
 .sh-settle__actions .sh-btn { margin: 6px 8px 0 0; }
 

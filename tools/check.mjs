@@ -9,6 +9,9 @@
 //       “统一”几项在事件卡、史料面板、幕布、结算页、出错那一行上，把面板、按钮、标题、小字、底部提示的样子
 //       逐项和关城 town/index.html（f7678e4）的 <style> 算出来的样子比（TOWN_CSS）。
 //       “后备地图屏”一组：临时站点里不放 B 的文件，在同源网站上打开、点“入关”打完一局（拿掉 B 的脚本时还能用）。
+//       “开头和入口”两组（两种打开方式各一组）：开头那十秒（map/prologue.js）出现、自己播完、点一下跳过、回山河不再播；
+//       事件卡上“五分钟版”的开关（临时站点里把 content.js 的 ready 拨成 true 再拨回去）；每帧故意卡 300 毫秒时动画仍按真实时间播完。
+//       别的几组打开页面时都带 ?noprologue=1（跳过开头）。
 //       给了 --town，或者仓库里有 town/index.html，再用真的关城各跑一遍第 10 项（无头浏览器没有 WebGL 时标“跳过”），
 //       并核对真关城现在的 <style> 算出来还是 TOWN_CSS 那个样子（不是就是那边改了，map/theme.css 要跟着改）。
 //       --fallback：临时文件夹里不放 B 的文件，强制用后备地图屏（只看 A 自己的部分）。
@@ -86,7 +89,33 @@ function setEntry(site, entry) {
 const J = JSON.stringify;
 const waitReady = b => b.waitFor('window.SH && SH.ready === true', { timeout: 15000, what: 'SH.ready 变成 true' });
 const waitState = (b, s, timeout = 6000) => b.waitFor(`SH.state() === ${J(s)}`, { timeout, what: '状态变成 ' + s });
-const nums = b => b.eval(`[...document.querySelectorAll('.sh-settle__num')].map(e => e.textContent).join(',')`);
+// 结算页左边“你的半天”里三个数（相识、送水、护墙）各是几：读那三句的 data-n（是 0 的那一句里没有数字，也有 data-n）
+const nums = b => b.eval(`['contacts', 'pours', 'saves'].map(k => { const e = document.querySelector('.sh-settle__line[data-key="' + k + '"]');
+  return e ? e.getAttribute('data-n') : '没有这一句'; }).join(',')`);
+// 结算页左边的每一行：{ key, n, job, text, nums（句子里的数字） }
+const SETTLE_LINES = `[...document.querySelectorAll('.sh-settle__line')].map(e => ({ key: e.dataset.key, n: e.dataset.n, job: e.dataset.job,
+  text: e.textContent, nums: [...e.querySelectorAll('.sh-settle__num')].map(x => x.textContent) }))`;
+// 照事件包的句子算出左边应该是哪几行：want 是 [key, n 或 job 名字] 的数组，最后一行自动加上
+function wantLines(t, want) {
+  const say = (tpl, n) => String(tpl).split('{n}').join(String(n));
+  const L = t.lines;
+  const text = ([k, v]) => k === 'jobs' ? L.jobs.find(p => p[0] === v)[1]
+    : k === 'ate' || k === 'late' ? (v ? L[k].yes : L[k].no)
+      : v > 0 ? say(L[k].some, v) : L[k].zero;
+  return [...want.map(w => ({ key: w[0], text: text(w) })), { key: 'last', text: t.lastLine }];
+}
+// 左边的行和应该的一样吗（先后、字、句子里的数字）；返回问题列表
+function linesProblems(got, want) {
+  const bad = [];
+  if (got.length !== want.length) bad.push(`应该 ${want.length} 行，实际 ${got.length} 行`);
+  want.forEach((w, i) => {
+    const g = got[i];
+    if (!g || g.key !== w.key || g.text !== w.text) bad.push(`第 ${i + 1} 行应该是 ${w.key}“${w.text}”，实际是 ${g ? g.key + '“' + g.text + '”' : '没有'}`);
+    else if (g.n !== undefined && g.n !== '0' && (g.nums.length !== 1 || g.nums[0] !== g.n)) bad.push(`第 ${i + 1} 行的数字没有单独放大：${J(g)}`);
+  });
+  if (new Set(got.map(g => g.text)).size !== got.length) bad.push('有重复的行');
+  return bad;
+}
 const frameCount = b => b.eval(`document.querySelectorAll('iframe').length`);
 const errorLine = b => b.eval(`(() => { const e = document.querySelector('.sh-error'); return e && !e.hidden ? e.textContent : ''; })()`);
 // 定位动画约 3.2 秒；无头浏览器里画得慢（每帧最多往前走 0.1 秒），会拖到 5–8 秒，所以等事件卡要多等一些
@@ -225,7 +254,7 @@ async function runShell(b, site, url) {
 
   // ---- 1 打开 index.html ----
   setEntry(site, 'town/index.html');
-  await b.goto(url(''));
+  await b.goto(url('noprologue=1'));   // 开头那一层在“开头和入口”一组里测
   const ready = await step('1 SH.ready 变成 true', async () => { await waitReady(b); return true; });
   if (ready) check(true, '1 SH.ready 变成 true');
   check(await b.eval('SH.state()') === 'map', '1 状态是 map', await b.eval('SH.state()'));
@@ -321,7 +350,7 @@ async function runShell(b, site, url) {
         vertical: cols.length > 1 && cols.every(c => getComputedStyle(c).writingMode === 'vertical-rl'),
         rightToLeft: cols.every((c, i) => i === 0 || c.getBoundingClientRect().left < cols[i - 1].getBoundingClientRect().left),
         ref: q('.sh-settle__ref') && q('.sh-settle__ref').textContent,
-        note: q('.sh-settle__note') && q('.sh-settle__note').textContent,
+        lines: ${SETTLE_LINES},
         headings: all('.sh-settle__heading').map(e => e.textContent),
         historyRight: q('.sh-settle__history').getBoundingClientRect().left > q('.sh-settle__mine').getBoundingClientRect().left,
         frames: document.querySelectorAll('iframe').length
@@ -330,8 +359,9 @@ async function runShell(b, site, url) {
     check(s.nums === '3,5,2', '3 三个数显示 3、5、2', s.nums);
     check(s.quote === t.historyQuote && s.ref === t.historyRef, '3 史书那一句（和出处）在', s);
     check(s.vertical && s.rightToLeft, '3 那一句是竖排，从右往左一列一列', s);
-    check(s.note === t.note, '3 下面那行小字在：' + t.note, s.note);
-    check(s.headings.includes(t.historyTitle) && s.headings.includes(t.mineTitle) && s.historyRight, '3 右边“史书怎么记”、左边“你这一仗”', s);
+    const lb = linesProblems(s.lines, wantLines(t, [['contacts', 3], ['pours', 5], ['saves', 2]]));
+    check(lb.length === 0, `3 关城只发三个数：左边“${t.mineTitle}”是 4 行（三句加最后一行“${t.lastLine}”），数字单独放大`, { 问题: lb, 实际: s.lines });
+    check(s.headings.includes(t.historyTitle) && s.headings.includes(t.mineTitle) && s.historyRight, `3 右边“${t.historyTitle}”、左边“${t.mineTitle}”`, s);
     check(s.frames === 0, '3 iframe 已经移除', s.frames);
   });
   await step('3 先后顺序', async () => {
@@ -412,12 +442,15 @@ async function runShell(b, site, url) {
     setEntry(site, 'town/index.html?mode=silent');
     await b.goto(url('event=' + ID));
     await waitReady(b);
-    await b.eval('SH.Host.timeoutMs = 1500');   // 只给测试用：把 10 秒缩短
+    const wait0 = await b.eval('SH.Host.timeoutMs');
+    check(wait0 === 60000, '5 默认等 60 秒才在幕布上写“关城没有打开”（真关城在这台电脑上要 4 到 38 秒才露出来）', wait0);
+    await b.eval('SH.Host.timeoutMs = 1500');   // 只给测试用：把 60 秒缩短
     await clickText(b, '入关');
     await sleep(700);
     const early = await b.eval(`({ phase: SH.Host.status().phase, curtain: !!document.querySelector('.sh-curtain'),
-      fail: !document.querySelector('.sh-curtain__fail').hidden })`);
-    check(early.phase === 'curtain' && early.curtain && !early.fail, '5 silent：没打开之前只有幕布', early);
+      fail: !document.querySelector('.sh-curtain__fail').hidden, text: document.querySelector('.sh-curtain').innerText.trim() })`);
+    check(early.phase === 'curtain' && early.curtain && !early.fail && !/没有打开|出错/.test(early.text),
+      '5 silent：没打开之前只有幕布（标题、年份），没有报错的字', early);
     await b.waitFor(`(() => { const f = document.querySelector('.sh-curtain__fail'), k = document.querySelector('.sh-curtain__back');
       return f && !f.hidden && f.textContent === '关城没有打开' && k && !k.hidden && k.textContent === '回到山河'; })()`, { timeout: 4000, what: '出现“关城没有打开”和“回到山河”' });
     check(await b.eval('SH.state()') === 'entering', '5 silent：超时以后出现“关城没有打开”和“回到山河”');
@@ -521,6 +554,51 @@ async function runShell(b, site, url) {
     check(e && e.installed === true, '7 放回去以后恢复（已安装，有“入关”）', e);
   });
 
+  // ---- 3 关城多带了 ate、late、jobs、hurt（Issue #4 请对方加的，对方还没答应） ----
+  // 从假关城的 iframe 里发一条 finishEvent：走真的 host.js（readSummary 把多的放进 extra）→ settle.js
+  const settleFull = async summary => {
+    setEntry(site, 'town/index.html');
+    await b.goto(url(`event=${ID}&enter=1`));
+    await waitReady(b);
+    await waitState(b, 'event');
+    await b.evalIn('town/index.html', `parent.postMessage({ type: 'finishEvent', summary: ${J(summary)} }, '*'); true`);
+    await waitState(b, 'settle');
+    return b.eval(SETTLE_LINES);
+  };
+  await step('3 带全 ate、late、jobs、hurt', async () => {
+    const t = ev.settle;
+    // 8 句都有：超过 6 句，按规矩先去掉 hurt，再去掉 jobs 的后一件；jobs 按事件包列的先后挑，认不出的（囊、信托、磨刀……）跳过
+    const got = await settleFull({ contacts: 7, pours: 12, saves: 4, ate: false, late: true,
+      jobs: ['囊', '信托', '信', '信达', '磨刀', '药', '药达', '还桶'], hurt: 2 });
+    const bad = linesProblems(got, wantLines(t, [['contacts', 7], ['ate', false], ['jobs', '信达'], ['late', true], ['pours', 12], ['saves', 4]]));
+    const p = problemsOf(b, site), line = await errorLine(b);
+    check(bad.length === 0 && p.length === 0 && !line,
+      '3 带全（8 句）：左边 6 句加最后一行，不重复；去掉的是 hurt 和第二件 jobs；没有报错', { 问题: bad, 实际: got, 控制台: p, 出错: line });
+  });
+  await step('3 类型不对、有重复、认不出的', async () => {
+    const t = ev.settle;
+    const got = await settleFull({ contacts: 0, pours: 0, saves: 0, ate: 'yes', late: null, jobs: ['还桶', '磨刀', '还桶', 42, '药达'], hurt: 3.7 });
+    const bad = linesProblems(got, wantLines(t, [['contacts', 0], ['jobs', '药达'], ['jobs', '还桶'], ['pours', 0], ['saves', 0], ['hurt', 3]]));
+    const p = problemsOf(b, site), line = await errorLine(b);
+    check(bad.length === 0 && p.length === 0 && !line,
+      '3 三个数都是 0、ate 和 late 不是布尔、jobs 有重复和认不出的、hurt 是小数：0 的那几句换成 zero 那一句，不对的跳过，不重复，没有报错',
+      { 问题: bad, 实际: got, 控制台: p, 出错: line });
+    await waitButtons(b);   // 都淡入完了再量
+    for (const [w, h] of [[1280, 720], [900, 600]]) {
+      await b.resize(w, h);
+      await sleep(150);
+      const lay = await b.eval(LAYOUT_PROBLEMS);
+      check(lay.length === 0, `3 最长的几句（7 行）在 ${w}×${h} 上不挤、不出界、不折行`, lay);
+    }
+    await b.resize(1280, 720);
+  });
+  await step('3 jobs 不是数组、hurt 是 0', async () => {
+    const t = ev.settle;
+    const got = await settleFull({ contacts: 2, pours: 1, saves: 1, ate: true, late: false, jobs: '信达', hurt: 0 });
+    const bad = linesProblems(got, wantLines(t, [['contacts', 2], ['ate', true], ['late', false], ['pours', 1], ['saves', 1]]));
+    check(bad.length === 0 && problemsOf(b, site).length === 0, '3 jobs 是一个字（不是数组）、hurt 是 0：这两句都不出，没有报错', { 问题: bad, 实际: got });
+  });
+
   // ---- 9 ?settle=7,12,4 ----
   await step('9 ?settle=', async () => {
     await b.goto(url(`event=${ID}&settle=7,12,4`));
@@ -531,7 +609,7 @@ async function runShell(b, site, url) {
   });
   await step('9 排版', async () => {
     await waitButtons(b);   // 都淡入完了再量
-    await sameLook(b, '结算页', { panel: 2, title: 2, small: 5, button: 2 });
+    await sameLook(b, '结算页', { panel: 2, title: 2, small: 1, button: 2 });
     for (const [w, h] of [[1280, 720], [900, 600]]) {
       await b.resize(w, h);
       await sleep(150);
@@ -554,7 +632,16 @@ const LAYOUT_PROBLEMS = `(() => {
   if (!apart(history, mine)) out.push('左右两半重叠');
   if (!apart(bar, history) || !apart(bar, mine)) out.push('按钮压在面板上');
   all('.sh-settle__history > *, .sh-settle__col').forEach(e => { if (!inside(r(e), history)) out.push('右半边里的“' + e.textContent.slice(0, 8) + '”出了面板'); });
-  all('.sh-settle__mine > *, .sh-settle__row > *').forEach(e => { if (!inside(r(e), mine)) out.push('左半边里的“' + e.textContent.slice(0, 8) + '”出了面板'); });
+  all('.sh-settle__mine > *, .sh-settle__line').forEach(e => { if (!inside(r(e), mine)) out.push('左半边里的“' + e.textContent.slice(0, 8) + '”出了面板'); });
+  // 左边一行一句：不折行；数字比别的字大，是左边最显眼的（字号最大，颜色是 #fff3d1）
+  const size = e => parseFloat(getComputedStyle(e).fontSize);
+  all('.sh-settle__line').forEach(e => { if (r(e).height > parseFloat(getComputedStyle(e).lineHeight) * 1.5) out.push('“' + e.textContent.slice(0, 8) + '”折成了两行'); });
+  const numbers = all('.sh-settle__mine .sh-settle__num'), words = all('.sh-settle__mine .sh-settle__heading, .sh-settle__mine .sh-settle__line');
+  const biggest = Math.max(0, ...words.map(size));
+  numbers.forEach(e => {
+    if (size(e) <= biggest) out.push('数字“' + e.textContent + '”不比左边别的字大（' + size(e) + 'px，别的字最大 ' + biggest + 'px）');
+    if (getComputedStyle(e).color !== 'rgb(255, 243, 209)') out.push('数字“' + e.textContent + '”的颜色是 ' + getComputedStyle(e).color + '，应该是 #fff3d1');
+  });
   const cols = all('.sh-settle__col').map(r);
   cols.forEach((c, i) => { if (i && !apart(c, cols[i - 1])) out.push('竖排第 ' + (i + 1) + ' 列和前一列重叠'); });
   if (document.documentElement.scrollWidth > innerWidth + 1 || document.documentElement.scrollHeight > innerHeight + 1) out.push('页面出现了滚动');
@@ -588,7 +675,246 @@ async function runFallback(b) {
       await waitState(b, 'settle');
       check(await nums(b) === '3,5,2', '后备 点“入关”进关城，打完到结算页（3、5、2）', await nums(b));
       await waitButtons(b);
-      await sameLook(b, '没有 theme.css 时的结算页', { panel: 2, title: 2, small: 5, button: 2 });
+      await sameLook(b, '没有 theme.css 时的结算页', { panel: 2, title: 2, small: 1, button: 2 });
+    });
+  } finally {
+    if (server) await server.close();
+    rmSync(site, { recursive: true, force: true });
+  }
+}
+
+// =============================================================
+// 开头和入口：开头那十秒（map/prologue.js）、事件卡上的“五分钟版”（content.js 的 entries）、慢机器上的动画
+// =============================================================
+const DEMO_RE = /(label: '五分钟版'[^}]*ready: )(true|false)/;
+// 临时站点里把 content.js 的“五分钟版”开关拨成 on（不改仓库里的文件）
+function setDemo(site, on) {
+  const f = join(site, 'packs', ID, 'content.js');
+  const s = readFileSync(f, 'utf8');
+  if (!DEMO_RE.test(s)) throw new Error('content.js 里找不到“五分钟版”的 ready 开关');
+  writeFileSync(f, s.replace(DEMO_RE, '$1' + on));
+}
+// 开头那一层现在的样子（没有这一层是 null）
+const PRO_NOW = `(() => { const l = document.querySelector('.shp'); if (!l) return null;
+  const cols = [...l.querySelectorAll('.shp__col')], q = l.querySelector('.shp__quote'), ref = l.querySelector('.shp__ref');
+  const probe = document.createElement('div'); probe.className = 'sh-settle__quote'; document.body.appendChild(probe);
+  const settleSize = parseFloat(getComputedStyle(probe).fontSize); probe.remove();
+  const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2), cs = getComputedStyle(q);
+  return {
+    quote: cols.map(c => c.textContent).join(''), ref: ref ? ref.textContent : '', text: l.innerText.replace(/\\s+/g, ''),
+    vertical: cols.length > 1 && cols.every(c => getComputedStyle(c).writingMode === 'vertical-rl'),
+    rightToLeft: cols.every((c, i) => i === 0 || c.getBoundingClientRect().left < cols[i - 1].getBoundingClientRect().left),
+    color: cs.color, font: cs.fontFamily, bodyFont: getComputedStyle(document.body).fontFamily,
+    size: parseFloat(cs.fontSize), settleSize, spacing: getComputedStyle(cols[0]).letterSpacing,
+    opacity: cols.map(c => +(+getComputedStyle(c).opacity).toFixed(2)),
+    covers: !!hit && l.contains(hit),
+    mapAnim: window.SH.MapScreen ? SH.MapScreen.debug.state().anim : null
+  }; })()`;
+// 每帧故意卡 300 毫秒（像每秒只有三帧的慢机器）；window.__slowStop = true 停下
+const SLOW = `(() => { const block = () => { const t = performance.now(); while (performance.now() - t < 300) {}
+  if (!window.__slowStop) requestAnimationFrame(block); }; requestAnimationFrame(block); return true; })()`;
+const frameSrc = b => b.eval(`(() => { const f = document.querySelector('iframe.sh-host__frame'); return f ? f.getAttribute('src') : null; })()`);
+
+async function runOpening(b, site, url) {
+  setEntry(site, 'town/index.html');
+  const real = await (async () => { await b.goto(url('noprologue=1')); await waitReady(b); return b.eval(`!!(window.SH && SH.MapScreen)`); })();
+  const ev = await b.eval(`SH.events().find(e => e.id === ${J(ID)})`);
+  const t = ev.settle;
+
+  // ---- 开头那一层：出现、自己播完 ----
+  await b.goto(url(''));
+  const t0 = Date.now();
+  await step('开头 出现', async () => {
+    await waitReady(b);
+    await sleep(Math.max(0, t0 + 1300 - Date.now()));   // 约 1.3 秒时看一眼
+    const s = await b.eval(PRO_NOW);
+    if (!s) return check(false, '开头 打开页面先铺满开头那一层', '页面上没有 .shp');
+    const want = (t.historyQuote + t.historyRef).replace(/\s+/g, '');
+    check(s.covers && s.mapAnim === null, '开头 打开页面先铺满开头那一层，山河图的开场还没开始', s);
+    check(s.quote === t.historyQuote && s.ref === t.historyRef && s.text === want, '开头 上面只有那一句史书和出处（不写“点击跳过”之类）', s);
+    check(s.vertical && s.rightToLeft, '开头 那一句竖排，从右往左一列一列', s);
+    check(s.color === 'rgb(255, 243, 209)' && s.font === s.bodyFont && s.size > s.settleSize && (s.spacing === 'normal' || parseFloat(s.spacing) === 0),
+      `开头 字是 #fff3d1、和界面同一套字体、比结算页那句大一档（${s.size}px，结算页 ${s.settleSize}px）、字距不拉开`, s);
+    check(s.opacity[0] > 0.3 && s.opacity[s.opacity.length - 1] === 0, '开头 一列一列淡入（约 1.3 秒时第一列已经出来、最后一列还没出来）', s.opacity);
+  });
+  await step('开头 自己播完', async () => {
+    let both = false, dot = null, gone = 0;
+    for (;;) {
+      const s = await b.eval(`({ layer: !!document.querySelector('.shp'), anim: window.SH.MapScreen ? SH.MapScreen.debug.state().anim : null,
+        dot: (() => { const d = document.querySelector('.shp__dot'); if (!d || +getComputedStyle(d).opacity < 0.5) return null;
+          const r = d.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })(),
+        year: window.SH.MapScreen ? SH.MapScreen.yearPoint(${ev.year}) : null })`);
+      if (s.layer && s.anim === 'intro') both = true;
+      if (s.dot && !dot) dot = s;
+      if (!s.layer) { gone = Date.now() - t0; break; }
+      if (Date.now() - t0 > 20000) throw new Error('20 秒了开头那一层还在');
+      await sleep(100);
+    }
+    check(gone >= 7800 && gone <= 10500, `开头 不点的话自己播完、这一层收掉（${(gone / 1000).toFixed(1)} 秒，要 8 到 10 秒）`, gone);
+    if (real) {
+      check(both, '开头 字缩成点的时候山河图的开场已经开始（两样同时）', both);
+      check(!!dot && !!dot.year && Math.hypot(dot.dot.x - dot.year.x, dot.dot.y - dot.year.y) < 2,
+        `开头 字缩成的点落在时间轴上 ${ev.year} 年的位置`, dot);
+      await b.waitFor(`!SH.MapScreen.debug.state().anim`, { timeout: 8000, what: '山河图的开场播完' });
+      const m = await mapState(b);
+      check(!m.anim && !m.focus && !m.cardOpen && (await b.eval('SH.state()')) === 'map', '开头 播完以后是山河图开场播完的样子（全国、没有事件卡）', m);
+    }
+    check(problemsOf(b, site).length === 0 && !(await errorLine(b)), '开头 播完没有控制台错误、没有“出错了”', problemsOf(b, site));
+  });
+
+  // ---- 点一下跳过；跳过以后山河图正常；从结算页回山河不再播 ----
+  await step('开头 点一下跳过', async () => {
+    await b.goto(url(''));
+    await waitReady(b);
+    await sleep(1500);
+    await b.clickAt({ x: 400, y: 300 });
+    await sleep(300);
+    const s = await b.eval(`({ layer: !!document.querySelector('.shp'), state: SH.state(), map: document.getElementById('sh-map').hidden === false,
+      ms: window.SH.MapScreen ? SH.MapScreen.debug.state() : null })`);
+    check(!s.layer && s.state === 'map' && s.map && (!s.ms || (!s.ms.anim && !s.ms.focus && !s.ms.cardOpen)),
+      '开头 播到 1.5 秒时在任何地方点一下：这一层马上收掉，山河图直接是开场播完的样子', s);
+  });
+  if (real) await step('开头 缩点时点一下', async () => {
+    await b.goto(url(''));
+    await waitReady(b);
+    await b.waitFor(`SH.MapScreen.debug.state().anim === 'intro' && !!document.querySelector('.shp')`, { timeout: 12000, what: '缩成点、山河图开场开始' });
+    await b.clickAt({ x: 400, y: 300 });
+    await sleep(300);
+    const s = await b.eval(`({ layer: !!document.querySelector('.shp'), ms: SH.MapScreen.debug.state() })`);
+    check(!s.layer && !s.ms.anim && !s.ms.focus, '开头 缩点、山河图开场正在播的时候点一下：这一层收掉，开场直接到结尾', s);
+  });
+  await step('开头 跳过以后', async () => {
+    if (real) {
+      await clickText(b, '定位可玩事件');
+      await b.waitFor(markJs('入关'), { timeout: CARD_WAIT, what: '事件卡滑进来、“入关”点得到' });
+      const m = await mapState(b);
+      check(m.cardOpen && m.focus === ID && !m.anim, '开头 跳过以后山河图照常：点“定位可玩事件”，事件卡滑进来', m);
+    }
+    await clickText(b, '入关');
+    await waitState(b, 'event');
+    await b.evalIn('town/index.html', 'advance(1800)');
+    await waitState(b, 'settle');
+    await waitButtons(b);
+    await b.clickAt('.sh-settle__back');
+    await waitState(b, 'map', 3000);
+    await sleep(800);
+    const s = await b.eval(`({ layer: !!document.querySelector('.shp'), playing: SH.Prologue.playing(), map: document.getElementById('sh-map').hidden === false })`);
+    check(!s.layer && !s.playing && s.map, '开头 进关城打完、从结算页“回到山河”：开头不再播', s);
+    check(problemsOf(b, site).length === 0 && !(await errorLine(b)), '开头 这一路没有控制台错误、没有“出错了”', problemsOf(b, site));
+  });
+
+  // ---- 事件包移走：拿不到史书原文，不播开头 ----
+  const packDir = join(site, 'packs', ID), away = join(site, '_pack-away');
+  renameSync(packDir, away);
+  try {
+    await step('开头 事件包移走', async () => {
+      await b.goto(url(''));
+      await waitReady(b);
+      const s = await b.eval(`({ layer: !!document.querySelector('.shp'), state: SH.state(), map: document.getElementById('sh-map').hidden === false })`);
+      check(!s.layer && s.state === 'map' && s.map, '开头 事件包移走（拿不到史书原文）：不播开头，直接进山河图', s);
+    });
+  } finally {
+    renameSync(away, packDir);
+  }
+
+  // ---- 事件卡上的“五分钟版” ----
+  const base = `town/index.html?pack=${ID}&v=${encodeURIComponent(ev.version)}`;
+  await step('入口 开关关着', async () => {
+    await b.goto(url('event=' + ID));
+    await waitReady(b);
+    await b.waitFor(markJs('入关'), { timeout: CARD_WAIT, what: '事件卡停稳' });
+    const s = await b.eval(`({ text: document.body.innerText, enters: [...document.querySelectorAll('.shm-enter, .sh-fallback__item .sh-btn')].map(e => e.textContent) })`);
+    check(!s.text.includes('五分钟版') && s.enters.join(',') === '入关', '入口 “五分钟版”开关关着（ready: false）：只有“入关”，看不到“五分钟版”', s.enters);
+  });
+  setDemo(site, true);
+  try {
+    await step('入口 开关开着', async () => {
+      await b.goto(url('event=' + ID));
+      await waitReady(b);
+      await b.waitFor(markJs('五分钟版'), { timeout: CARD_WAIT, what: '事件卡上出现点得到的“五分钟版”' });
+      if (real) {
+        const s = await b.eval(`(() => { const bs = [...document.querySelectorAll('.shm-card-actions .sh-btn')].filter(e => e.getClientRects().length);
+          const look = e => { const c = getComputedStyle(e); return [c.backgroundColor, c.color, c.borderTopColor, c.paddingTop, c.paddingLeft, c.fontSize, c.fontFamily, e.className].join('|'); };
+          return { order: bs.map(e => e.textContent), same: bs.length > 2 && look(bs[0]) === look(bs[1]) }; })()`);
+        check(s.order.join(',') === '入关,五分钟版,史料' && s.same, '入口 开关开着：“入关”旁边是“五分钟版”，长相和“入关”一模一样', s);
+        await sameLook(b, '事件卡（两个入口）', { panel: 1, button: 4 });
+      }
+      await clickText(b, '五分钟版');
+      await b.waitFor(`document.querySelector('iframe.sh-host__frame')`, { timeout: 4000, what: '出现关城的 iframe' });
+      const src1 = await frameSrc(b);
+      check(src1 === base + '&pace=demo', `入口 点“五分钟版”：iframe 的地址带 pace=demo（${src1}）`, src1);
+      await waitState(b, 'event');
+      await b.evalIn('town/index.html', 'advance(1800)');
+      await waitState(b, 'settle');
+      await waitButtons(b);
+      await b.clickAt('.sh-settle__again');
+      await b.waitFor(`document.querySelector('iframe.sh-host__frame') && !document.querySelector('.sh-settle')`, { timeout: 3000, what: '重新出现关城 iframe' });
+      const src2 = await frameSrc(b);
+      check(src2 === src1, '入口 “再守一次”用上一次进来时的同一个地址（还带 pace=demo）', src2);
+      await waitState(b, 'event');
+      await b.evalIn('town/index.html', 'advance(1800)');
+      await waitState(b, 'settle');
+      await waitButtons(b);
+      await b.clickAt('.sh-settle__back');
+      await waitState(b, 'map', 3000);
+      await clickText(b, '入关');
+      await b.waitFor(`document.querySelector('iframe.sh-host__frame')`, { timeout: 4000, what: '出现关城的 iframe' });
+      const src3 = await frameSrc(b);
+      check(src3 === base, '入口 回到山河再点“入关”：地址不带 pace=demo', src3);
+      await waitState(b, 'event');
+      check(problemsOf(b, site).length === 0, '入口 这一路没有控制台错误', problemsOf(b, site));
+    });
+  } finally {
+    setDemo(site, false);
+  }
+
+  // ---- 慢机器：每帧故意卡 300 毫秒，按时间播的动画仍按真实时间播完 ----
+  if (real) await step('慢 定位', async () => {
+    await b.goto(url('noprologue=1'));
+    await waitReady(b);
+    await b.waitFor(`!SH.MapScreen.debug.state().anim`, { timeout: 20000, what: '开场播完' });
+    await b.eval(SLOW);
+    const t1 = Date.now();
+    await b.eval(`SH.MapScreen.locate(${J(ID)}); true`);
+    await b.waitFor(`!SH.MapScreen.debug.state().anim`, { timeout: 20000, what: '定位播完' });
+    const ms = Date.now() - t1;
+    await b.eval('window.__slowStop = true');
+    check(ms < 4800, `慢 每帧卡 300 毫秒时，定位（3.2 秒）${(ms / 1000).toFixed(1)} 秒播完（按真实时间走，不被帧数拖长）`, ms);
+  });
+  await step('慢 开头', async () => {
+    await b.goto(url(''));
+    const t1 = Date.now();
+    await b.eval(SLOW);
+    await waitReady(b);
+    await b.waitFor(`!document.querySelector('.shp') && (!window.SH.MapScreen || !SH.MapScreen.debug.state().anim)`, { timeout: 30000, what: '开头和山河图的开场都播完' });
+    const ms = Date.now() - t1;
+    await b.eval('window.__slowStop = true');
+    check(ms < 10500, `慢 每帧卡 300 毫秒时，开头加山河图开场 ${(ms / 1000).toFixed(1)} 秒播完（开头约 8.5 秒、开场在它里面开始，不被帧数拖长）`, ms);
+  });
+}
+
+// “五分钟版”在后备地图屏上（临时站点里不放 B 的文件，同源网站）
+async function runEntriesFallback(b) {
+  const site = makeSite(STUB, { withB: false });
+  let server = null;
+  try {
+    server = await startServer({ root: site });
+    group('入口 后备地图屏', `== “五分钟版”入口，后备地图屏（不放 B 的文件），本机同源小网站 ${server.origin}，假关城 ==`);
+    setEntry(site, 'town/index.html');
+    setDemo(site, true);
+    await step('后备 两个入口', async () => {
+      await b.goto(server.origin + '/?event=' + ID);
+      await waitReady(b);
+      await b.waitFor(markJs('五分钟版'), { timeout: 8000, what: '后备地图屏上出现点得到的“五分钟版”' });
+      const s = await b.eval(`(() => { const bs = [...document.querySelectorAll('.sh-fallback__item .sh-btn')], r = bs.map(e => e.getBoundingClientRect());
+        return { text: bs.map(e => e.textContent).join(','), apart: r.length === 2 && (r[0].right <= r[1].left || r[1].right <= r[0].left) }; })()`);
+      check(s.text === '入关,五分钟版' && s.apart, '后备 开关开着：后备地图屏上也是“入关”“五分钟版”两个，并排不重叠', s);
+      await sameLook(b, '后备地图屏（两个入口）', { panel: 1, button: 2 });
+      await clickText(b, '五分钟版');
+      await b.waitFor(`document.querySelector('iframe.sh-host__frame')`, { timeout: 4000, what: '出现关城的 iframe' });
+      const src = await frameSrc(b);
+      check(/[?&]pace=demo$/.test(src || ''), '后备 点“五分钟版”：iframe 的地址带 pace=demo', src);
+      check(problemsOf(b, site).length === 0, '后备 没有控制台错误', problemsOf(b, site));
     });
   } finally {
     if (server) await server.close();
@@ -611,7 +937,7 @@ async function townLookSame(b, townDir) {
 // 第 10 项：真的关城
 // =============================================================
 async function runRealTown(b, site, url) {
-  await b.goto(url(''));
+  await b.goto(url('noprologue=1'));
   await waitReady(b);
   const gl = await b.eval(`(() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); })()`);
   if (!gl) return skip('10 真的关城', '无头 Edge 起不来 WebGL');
@@ -709,7 +1035,7 @@ async function shots(outDir) {
     b = await openBrowser({ width: 1280, height: 720, scale: 2 });
     const files = [join(out, '1-map.png'), join(out, '2-curtain.png'), join(out, '3-settle.png')];
     setEntry(site, 'town/index.html');
-    await b.goto(server.origin + '/');
+    await b.goto(server.origin + '/?noprologue=1');
     await waitReady(b);
     await sleep(1500);
     await b.shot(files[0]);
@@ -726,7 +1052,7 @@ async function shots(outDir) {
     setEntry(site, 'town/index.html');
     await b.goto(server.origin + `/?event=${ID}&settle=7,12,4`);
     await waitReady(b);
-    await sleep(5500);   // 等竖排和左半边都淡入完
+    await b.waitFor(`!!document.querySelector('.sh-settle__actions') && ${CSS_IDLE}`, { timeout: 15000, what: '结算页都淡入完' });
     await b.shot(files[2]);
     const p = problemsOf(b, site);
     for (const f of files) console.log(f);
@@ -776,13 +1102,18 @@ async function main() {
 
     group('file://', '== file://（双击打开的情况），假关城 ==');
     await runShell(b, site, fileUrl(site));
+    group('开头和入口 file://', '== 开头那十秒、“五分钟版”入口、慢机器（file://，假关城） ==');
+    await runOpening(b, site, fileUrl(site));
 
     const server = await startServer({ root: site });
     cleanups.push(() => server.close());
     group('同源网站', `== 本机同源小网站 ${server.origin}，假关城 ==`);
     await runShell(b, site, q => server.origin + '/' + (q ? '?' + q : ''));
+    group('开头和入口 同源网站', `== 开头那十秒、“五分钟版”入口、慢机器（本机同源小网站 ${server.origin}，假关城） ==`);
+    await runOpening(b, site, q => server.origin + '/' + (q ? '?' + q : ''));
 
     if (!o.fallback) await runFallback(b);
+    if (!o.fallback) await runEntriesFallback(b);
 
     group('清单', '== 事件包清单（tools/pack.mjs） ==');
     packChecks();

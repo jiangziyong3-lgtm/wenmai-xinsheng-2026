@@ -11,6 +11,9 @@ SH.registerContent('ming-juyong-1449', {
   place: { name: '居庸关', today: '今北京市昌平区', lon: 116.07, lat: 40.29 },
   role: '守关士卒',
   minutes: 30,
+  // 事件卡上的入口（map/app.js 读）：ready 不是 true 的不显示；query 接在关城网址的最后。
+  // “五分钟版”等关城支持 ?pace=demo（Issue #4 第 1 条）以后再改成 ready: true。
+  entries: [{ label: '入关', ready: true }, { label: '五分钟版', query: 'pace=demo', ready: false }],
   sources: [
     {
       title: '《明史》卷一百六十 · 罗通传',
@@ -22,10 +25,24 @@ SH.registerContent('ming-juyong-1449', {
     historyTitle: '史书怎么记',
     historyQuote: '天大寒，通汲水灌城，水坚不得近。七日遁走，追击破之。',
     historyRef: '《明史 · 罗通传》',
-    mineTitle: '你这一仗',
-    labels: { contacts: '相识', pours: '送水', saves: '护墙' },
-    units: { contacts: '人', pours: '次', saves: '次' },
-    note: '这是你这一局的记录，不是史书上的数字。'
+    mineTitle: '你的半天',
+    // “你的半天”的句子（游戏写的，不是史书）：map/settle.js 按这一局关城发来的数挑哪几句，把 {n} 换成数。
+    // some 是数大于 0 时那一句，zero 是 0 时那一句；yes、no 是布尔的两种；jobs 按列的先后最多挑两件，认不出的名字跳过。
+    lines: {
+      contacts: { some: '这一天，你和 {n} 个人说过话。', zero: '这一天，你没和谁说上话。' },
+      ate: { yes: '那碗面，你吃完了。', no: '那碗面，没来得及吃完。' },
+      late: { yes: '军令来时，你迟了一步。', no: '军令一响，你就到了。' },
+      jobs: [
+        ['信达', '你替老卒把家书送到了。'],
+        ['救治', '你给受伤的老卒敷了药。'],
+        ['药达', '你把药包送到了南街药铺。'],
+        ['还桶', '你帮老妇修好了水桶。']
+      ],
+      pours: { some: '你往城头送了 {n} 桶水。', zero: '你没送上一桶水。' },
+      saves: { some: '{n} 次，云梯在冰上滑了下去。', zero: '冰没冻住，云梯是同袍用长杆推开的。' },
+      hurt: { some: '{n} 位同袍受了伤，天亮时在药铺。' }
+    },
+    lastLine: '史书没有记下这些。'
   },
   chapters: [ { label: '从头开始', at: 0 } ]
 });

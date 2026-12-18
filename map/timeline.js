@@ -85,6 +85,8 @@ window.SH = window.SH || {};
     tl.invalidate = () => { dirty = true; };
     // 这个时代的名字现在画在哪（画布里的坐标，名字的正中）；挤得没画出来就是 null。给自测、截图点它用
     tl.labelPoint = n => { const l = labels.find(x => x.era.name === n); return l ? { x: (l.x0 + l.x1) / 2, y: (l.y0 + l.y1) / 2 } : null; };
+    // 这一年（显示用的年份）现在在刻尺上的哪一点（画布里的坐标）；不在看得见的那一段里是 null。给开头那一层（map/prologue.js）用
+    tl.yearPoint = y => { const G = geom(), x = X(astro(y), G); return x >= G.xL - 1 && x <= G.xR + 1 ? { x, y: G.base } : null; };
 
     tl.resize = function (w, h, dpr, u) {
       tl.W = w; tl.H = h; tl.u = u;
