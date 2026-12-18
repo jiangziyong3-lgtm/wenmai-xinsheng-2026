@@ -1,0 +1,98 @@
+{
+  "boulder_01": {
+    "main": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/boulder_01/boulder_01_1k.gltf",
+    "includes": {
+      "textures/boulder_01_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_arm_1k.jpg",
+      "textures/boulder_01_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_diff_1k.jpg",
+      "boulder_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/boulder_01/boulder_01.bin",
+      "textures/boulder_01_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/boulder_01/boulder_01_nor_gl_1k.jpg"
+    },
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/boulder_01",
+    "author": {
+      "Rico Cilliers": "All"
+    }
+  },
+  "pine_tree_01": {
+    "main": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/pine_tree_01/pine_tree_01_1k.gltf",
+    "includes": {
+      "textures/pine_tree_01_bark_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_nor_gl_1k.jpg",
+      "textures/pine_tree_01_bark_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_diff_1k.jpg",
+      "textures/pine_tree_01_bark_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_bark_arm_1k.jpg",
+      "textures/pine_tree_01_trunk_a_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_trunk_a_nor_gl_1k.jpg",
+      "textures/pine_tree_01_trunk_a_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_trunk_a_diff_1k.jpg",
+      "textures/pine_tree_01_trunk_a_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_trunk_a_arm_1k.jpg",
+      "textures/pine_tree_01_twig_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_twig_nor_gl_1k.jpg",
+      "textures/pine_tree_01_twig_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_twig_diff_1k.jpg",
+      "textures/pine_tree_01_twig_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_twig_arm_1k.jpg",
+      "textures/pine_tree_01_trunk_b_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_trunk_b_nor_gl_1k.jpg",
+      "textures/pine_tree_01_trunk_b_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_trunk_b_diff_1k.jpg",
+      "textures/pine_tree_01_trunk_b_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/pine_tree_01/pine_tree_01_trunk_b_arm_1k.jpg",
+      "pine_tree_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/pine_tree_01/pine_tree_01.bin"
+    },
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/pine_tree_01",
+    "author": {
+      "Rob Tuytel": "photography",
+      "Rico Cilliers": "modeling"
+    }
+  },
+  "rock_face_01": {
+    "main": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_01/rock_face_01_1k.gltf",
+    "includes": {
+      "textures/rock_face_01_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_arm_1k.jpg",
+      "textures/rock_face_01_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_nor_gl_1k.jpg",
+      "textures/rock_face_01_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_01/rock_face_01_diff_1k.jpg",
+      "rock_face_01.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_01/rock_face_01.bin"
+    },
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/rock_face_01",
+    "author": {
+      "Dario Barresi": "All"
+    }
+  },
+  "rock_face_02": {
+    "main": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_face_02/rock_face_02_1k.gltf",
+    "includes": {
+      "textures/rock_face_02_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_nor_gl_1k.jpg",
+      "textures/rock_face_02_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_arm_1k.jpg",
+      "rock_face_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_face_02/rock_face_02.bin",
+      "textures/rock_face_02_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_face_02/rock_face_02_diff_1k.jpg"
+    },
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/rock_face_02",
+    "author": {
+      "Dario Barresi": "All",
+      "Rico Cilliers": "processing"
+    }
+  },
+  "namaqualand_boulder_02": {
+    "main": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/namaqualand_boulder_02/namaqualand_boulder_02_1k.gltf",
+    "includes": {
+      "namaqualand_boulder_02.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/namaqualand_boulder_02/namaqualand_boulder_02.bin",
+      "textures/namaqualand_boulder_02_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_02/namaqualand_boulder_02_nor_gl_1k.jpg",
+      "textures/namaqualand_boulder_02_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_02/namaqualand_boulder_02_arm_1k.jpg",
+      "textures/namaqualand_boulder_02_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/namaqualand_boulder_02/namaqualand_boulder_02_diff_1k.jpg"
+    },
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/namaqualand_boulder_02",
+    "author": {
+      "Greg Zaal": "Photography",
+      "Rico Cilliers": "modeling"
+    }
+  },
+  "rock_07": {
+    "main": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_07/rock_07_1k.gltf",
+    "includes": {
+      "rock_07.bin": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/rock_07/rock_07.bin",
+      "textures/rock_07_arm_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_07/rock_07_arm_1k.jpg",
+      "textures/rock_07_diff_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_07/rock_07_diff_1k.jpg",
+      "textures/rock_07_nor_gl_1k.jpg": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/rock_07/rock_07_nor_gl_1k.jpg"
+    },
+    "license": "CC0 1.0",
+    "source": "https://polyhaven.com/a/rock_07",
+    "author": {
+      "Jenelle van Heerden": "All"
+    }
+  }
+}
