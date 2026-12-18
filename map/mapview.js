@@ -107,19 +107,18 @@ window.SH = window.SH || {};
   // h：主峰高（像素，打开时的视野、1280×720 下）；asp：宽高比；n：一簇几座近山；far：后面几道远山；band：山带半宽（公里）；
   // gap：低于这个密度就断开留白；tries：每一步试几次；stroke：勾山的线起笔有多粗（像素）；rough：山脊的起伏；round：山头多圆（土山）
   const MCLS = {
-    L: { h: [9, 16.5], asp: [1.0, 1.5], n: [2, 4], far: [1, 2], band: 105, gap: 0.33, tries: 3, stroke: 1.3, rough: 0.13, round: [0.0, 0.4] },
-    M: { h: [6.5, 11.5], asp: [1.15, 1.8], n: [1, 3], far: [0, 1], band: 52, gap: 0.36, tries: 2, stroke: 1.15, rough: 0.1, round: [0.15, 0.6] },
+    L: { h: [10.5, 19], asp: [1.0, 1.5], n: [2, 5], far: [1, 2], band: 105, gap: 0.33, tries: 3, stroke: 1.3, rough: 0.13, round: [0.0, 0.4] },
+    M: { h: [7, 12.5], asp: [1.15, 1.8], n: [1, 3], far: [0, 1], band: 52, gap: 0.36, tries: 2, stroke: 1.15, rough: 0.1, round: [0.15, 0.6] },
     S: { h: [4.6, 7.4], asp: [1.6, 2.4], n: [1, 2], far: [0, 0], band: 26, gap: 0.42, tries: 1, stroke: 1.0, rough: 0.07, round: [0.5, 0.95] },
   };
   const NEAR_RANGES = new Set(['燕山', '太行']);   // 居庸关在这两道山交界的关沟里，镜头会推过去：密一点、清楚一点
   const MLEVELS = [{ z: 1, size: 1 }, { z: 2.4, size: 0.82 }, { z: 5.2, size: 0.7 }];   // 放大到 z 倍时补一层更小的山
   const GROW = 0.45;          // 山形随放大倍率长大得慢一些：大小 ∝ 倍率^0.45
-  // 笔画分档：粗细按 0.3 × 1.25^档 分 9 档；种类按画的先后排（先画的在下面）
-  const WCLS = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => 0.3 * Math.pow(1.25, i));
+  // 笔画的种类按画的先后排（先画的在下面）。每一笔画成一条两头尖、中间按笔压变粗细的细带（填色，不用描边，快）
   const L_FAR = 0, L_FOOT = 1, L_CUN_HALF = 2, L_CUN = 3, L_SPINE = 4, L_RIDGE = 5;            // 远山、坡脚、皴（刚放大到能看见）、皴、山脊下来的一道、勾山
-  const L_ALPHA = [0.4, 0.36, 0.24, 0.5, 0.58, 0.95];
-  const F_FAR = 0, F_BODY = 1, F_TOP = 2, F_SHADE = 3;                                         // 远山的晕、整座山的晕、山脊下的晕、背光一侧
-  const F_ALPHA = [0.035, 0.028, 0.065, 0.2];
+  const L_ALPHA = [0.42, 0.36, 0.26, 0.52, 0.6, 0.95];
+  const F_FAR = 0, F_TOP = 1, F_SHADE = 2;                                                     // 远山的晕、山脊下的晕、背光一侧
+  const F_ALPHA = [0.04, 0.075, 0.2];
   const CONTEXT = [{ text: '京师', lon: 116.40, lat: 39.91 }];   // 推到事件上以后一起淡入的小标注
   const LOCATE_SCALE = 7;
 
@@ -361,23 +360,50 @@ window.SH = window.SH || {};
   }
 
   // ================= 山形 =================
-  // 一个山尖：左坡、右坡（都从山脚到山顶），单位是像素（打开时、1280×720），y 朝下，山脚在 y = by
-  function makePeak(r, cx, by, h, w, sharp) {
-    const ax = cx + w * lerp(-0.15, 0.15, r()), ay = by - h;
-    const lx = cx - w * 0.5 * lerp(0.85, 1.12, r()), rx = cx + w * 0.5 * lerp(0.85, 1.12, r());
-    const slope = (bx) => {
-      const pw = sharp ? lerp(1.2, 1.75, r()) : lerp(0.78, 1.08, r());
-      const bump = r() < 0.6, bAt = lerp(0.28, 0.72, r()), bAmp = lerp(0.04, 0.12, r()) * (r() < 0.75 ? 1 : -0.6);
-      const out = [];
-      for (let i = 0; i <= 8; i++) {
-        const s = i / 8;
-        let f = Math.pow(s, pw);
-        if (bump) f += bAmp * Math.exp(-Math.pow((s - bAt) / 0.13, 2));
-        out.push([bx + (ax - bx) * s, by + (ay - by) * Math.min(1, f)]);
+  // 一座山的山脊线：从左山脚经过主峰（常带一两个肩、次峰，脊上有细的起伏）到右山脚。
+  // 单位是像素（打开时、1280×720），y 朝下，山脚在 y = by。far：远山（矮、圆、起伏小）。
+  function makePeak(r, cx, by, h, w, C, far) {
+    const N = far ? 9 : h >= 11 ? 16 : 12;                     // 山脊线分几段（小山少一点，省得画）
+    const tp = lerp(0.34, 0.66, r());                         // 主峰偏左还是偏右
+    const round = far ? lerp(0.55, 0.95, r()) : lerp(C.round[0], C.round[1], r());
+    const pwL = lerp(1.0, 1.8, r()), pwR = lerp(1.0, 1.8, r());
+    const bumps = [];
+    const nb = far ? (r() < 0.5 ? 1 : 0) : (r() < 0.75 ? (r() < 0.35 ? 2 : 1) : 0);
+    for (let k = 0; k < nb; k++) {
+      const left = r() < 0.5;
+      const at = left ? tp * lerp(0.28, 0.72, r()) : tp + (1 - tp) * lerp(0.28, 0.72, r());
+      bumps.push([at, lerp(0.07, 0.2, r()) * (far ? 0.6 : 1), lerp(0.05, 0.1, r())]);
+    }
+    const ph = r() * 50, rough = C.rough * (far ? 0.45 : 1) * lerp(0.6, 1.35, r());
+    const pts = [];
+    let ip = 0, best = -1;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, s = t <= tp ? t / tp : (1 - t) / (1 - tp), pw = t <= tp ? pwL : pwR;
+      let f = lerp(Math.pow(s, pw), 1 - Math.pow(1 - s, 1.5 + pw * 0.5), round);
+      for (const [at, amp, wd] of bumps) f += amp * Math.exp(-Math.pow((t - at) / wd, 2));
+      f += ((noise1(t * 5 + ph, 71) - 0.5) + (noise1(t * 13 + ph, 72) - 0.5) * 0.55) * rough * Math.sin(Math.PI * t);
+      f = i === 0 || i === N ? 0 : Math.max(0.02, f);
+      if (f > best) { best = f; ip = i; }
+      pts.push([cx + (t - 0.5) * w, f]);
+    }
+    for (const q of pts) q[1] = by - h * q[1] / best;          // 最高处正好是 h
+    return { pts, ip, N, cx, by, h, w, far, ax: pts[ip][0], ay: pts[ip][1] };
+  }
+  // 一笔的粗细：起笔重、收笔轻，转折处略顿。pts 是 [x, y]，返回 [x, y, 粗细]（像素，打开时的视野）
+  function pressure(pts, r, w0, w1) {
+    const n = pts.length, cum = [0];
+    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = cum[n - 1] || 1, ph = r() * 40;
+    return pts.map((q, i) => {
+      const t = cum[i] / L;
+      let w = t < 0.12 ? lerp(w0 * 0.78, w0, t / 0.12) : lerp(w0, w1, Math.pow((t - 0.12) / 0.88, 0.8));
+      w *= 0.84 + 0.32 * noise1(t * 4 + ph, 73);
+      if (i > 0 && i < n - 1) {
+        const ax = q[0] - pts[i - 1][0], ay = q[1] - pts[i - 1][1], bx = pts[i + 1][0] - q[0], by = pts[i + 1][1] - q[1];
+        w *= 1 + Math.min(0.4, Math.abs(Math.atan2(ax * by - ay * bx, ax * bx + ay * by)) * 0.5);
       }
-      return out;
-    };
-    return { ax, ay, lx, rx, by, h, left: slope(lx), right: slope(rx) };
+      return [q[0], q[1], w];
+    });
   }
   function pip(x, y, poly) {
     let inside = false;
@@ -387,16 +413,21 @@ window.SH = window.SH || {};
     }
     return inside;
   }
-  // 折线去掉落在 poly 里面的部分（后面的山尖挡住前面的线）
-  function clipOutside(line, poly) {
+  // 折线去掉落在 poly 里面的部分（前面的山挡住后面的线）。点可以带第三个数（粗细），切开的地方按比例算
+  function clipOutside(line, poly, pb) {
+    if (pb) {
+      let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+      for (const q of line) { if (q[0] < a) a = q[0]; if (q[0] > c) c = q[0]; if (q[1] < b) b = q[1]; if (q[1] > d) d = q[1]; }
+      if (a > pb[2] || c < pb[0] || b > pb[3] || d < pb[1]) return [line];
+    }
     const out = [];
     let cur = null;
-    const at = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const at = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
     let pin = pip(line[0][0], line[0][1], poly);
     if (!pin) cur = [line[0]];
     for (let i = 1; i < line.length; i++) {
       const a = line[i - 1], b = line[i];
-      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.35));
+      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5));
       let prevT = 0;
       for (let s = 1; s <= steps; s++) {
         const t = s / steps, p = at(a, b, t), qin = pip(p[0], p[1], poly);
@@ -414,69 +445,157 @@ window.SH = window.SH || {};
     if (cur && cur.length > 1) out.push(cur);
     return out;
   }
-  // 一簇山：一到四个山尖叠在一起，后面的被前面的挡住；返回各种笔画（局部坐标）
-  function makeCluster(r, C, sizeF) {
-    const n = C.n[0] + Math.floor(r() * (C.n[1] - C.n[0] + 1));
-    const h0 = lerp(C.h[0], C.h[1], Math.pow(r(), 1.25)) * sizeF;
+  // 一簇山，先排位置：主峰在中间略靠后，近山在两边（有的山脚更靠前，挡住主峰的山脚），远山在后面露出一道淡淡的脊。
+  // 只算山脊线和框（摆放时先试框，放得下才去勾笔画，省时间）。fill：放大以后补的那几层，近山少、远山多。
+  function planCluster(r, C, sizeF, fill) {
+    let n = C.n[0] + Math.floor(r() * (C.n[1] - C.n[0] + 1));
+    let nf = C.far[0] + Math.floor(r() * (C.far[1] - C.far[0] + 1));
+    if (fill) { n = Math.max(1, n - 1); nf = Math.min(2, nf + (r() < 0.6 ? 1 : 0)); }
+    const h0 = lerp(C.h[0], C.h[1], Math.pow(r(), 1.3)) * sizeF;
     const w0 = h0 * lerp(C.asp[0], C.asp[1], r());
-    const specs = [{ cx: 0, by: 0, h: h0, w: w0 }];
+    const specs = [{ cx: 0, by: -h0 * lerp(0.0, 0.08, r()), h: h0, w: w0, far: false }];
     const edge = { '-1': -w0 * 0.5, '1': w0 * 0.5 };
     let side = r() < 0.5 ? -1 : 1;
     for (let i = 1; i < n; i++) {
-      const h = h0 * lerp(0.4, 0.78, r()) * (i > 2 ? 0.85 : 1);
-      const w = h * lerp(C.asp[0], C.asp[1], r()) * lerp(0.95, 1.25, r());
-      const front = r() < 0.2 && h < h0 * 0.62;
-      const cx = edge[side] + side * w * lerp(0.02, 0.3, r());
-      edge[side] = cx + side * w * 0.5;
-      specs.push({ cx, by: front ? h0 * lerp(0.07, 0.15, r()) : -h0 * lerp(0.04, 0.2, r()) * (i > 2 ? 1.5 : 1), h, w });
+      const h = h0 * lerp(0.36, 0.72, r()) * (i > 2 ? 0.82 : 1);
+      const w = h * lerp(C.asp[0], C.asp[1], r()) * lerp(1.0, 1.35, r());
+      const front = r() < 0.45;
+      const cx = edge[side] + side * w * (front ? lerp(-0.2, 0.05, r()) : lerp(0.0, 0.28, r()));
+      edge[side] = Math.abs(cx + side * w * 0.5) > Math.abs(edge[side]) ? cx + side * w * 0.5 : edge[side];
+      specs.push({ cx, by: front ? h0 * lerp(0.05, 0.16, r()) : -h0 * lerp(0.04, 0.18, r()), h, w, far: false });
       side = r() < 0.7 ? -side : side;
     }
+    for (let i = 0; i < nf; i++) {
+      const h = h0 * lerp(0.3, 0.52, r()), w = h * lerp(2.2, 3.4, r());
+      specs.push({ cx: (r() < 0.5 ? -1 : 1) * w0 * lerp(0.15, 0.75, r()), by: -h0 * lerp(0.22, 0.42, r()), h, w, far: true });
+    }
     specs.sort((a, b) => a.by - b.by);   // 山脚越高越靠后，先画
-    const peaks = specs.map(s => makePeak(r, s.cx, s.by, s.h, s.w, r() < C.sharp));
-    const sil = peaks.map(p => p.left.concat(p.right.slice(0, -1).reverse()));
-    const main = [], thin = [], tex = [], wash = [], wash2 = [];
+    const peaks = specs.map(s => makePeak(r, s.cx, s.by, s.h, s.w, C, s.far));
+    const skew = lerp(-0.12, 0.12, r());   // 整簇略微倾斜，朝向各不相同
+    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+    for (const p of peaks) for (const q of p.pts) {
+      const x = q[0] - q[1] * skew;
+      if (x < a) a = x; if (x > c) c = x; if (q[1] < b) b = q[1]; if (q[1] > d) d = q[1];
+    }
+    // 坡脚：有的簇底下一两道淡淡的横线，不连到头
+    let foot = null;
+    if (C !== MCLS.S && r() < 0.5) {
+      const fy = Math.max(...peaks.filter(p => !p.far).map(p => p.by)) + h0 * lerp(0.04, 0.1, r());
+      const x0 = a * lerp(0.45, 0.95, r()), x1 = c * lerp(0.35, 0.9, r());
+      foot = { y: fy, x0, x1, amp: h0 * lerp(0.015, 0.035, r()), ph: r() * 6 };
+      d = Math.max(d, fy + foot.amp + 1);
+    }
+    return { C, h0, peaks, skew, foot, bbox: [a, b, c, d] };
+  }
+
+  // 再勾笔画：近山两笔（从峰顶往两边山脚，起笔重、收笔轻，不到山脚就收，坡上偶尔断一下），
+  // 峰顶往背光一侧（右边）下来一道，背光一侧几道顺着山势的短皴（上密下疏），山里面从山脊往下淡开的一层金、背光一侧深一点的磁青；
+  // 远山只一道细淡的脊线和极淡的晕。后面的山被前面的挡住的部分不画。返回局部坐标的笔画（打开时的视野、像素）。
+  function inkCluster(r, plan) {
+    const { C, peaks, skew } = plan;
+    const sil = peaks.map(p => { const bb = bboxOf(p.pts.flat()); return { poly: p.pts, bb }; });
+    const lines = [], fills = [];
+    const fix = (x, y) => [x - y * skew, y];
+    // 一笔：点、每个点的法线（画细带用）、粗细；j 是这一笔在这座山的皴里排第几（放大到够大才一道道加上去）
+    const addLine = (k, h, pts3, j = 0) => {
+      const n = pts3.length;
+      if (n < 2) return;
+      const p = new Float32Array(n * 2), nv = new Float32Array(n * 2), w = new Float32Array(n);
+      pts3.forEach((q, i) => { const f = fix(q[0], q[1]); p[2 * i] = f[0]; p[2 * i + 1] = f[1]; w[i] = q[2]; });
+      for (let i = 0; i < n; i++) {
+        const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+        let tx = p[2 * b] - p[2 * a], ty = p[2 * b + 1] - p[2 * a + 1];
+        const L = Math.hypot(tx, ty) || 1;
+        nv[2 * i] = -ty / L; nv[2 * i + 1] = tx / L;
+      }
+      lines.push({ k, h, p, nv, w, j });
+    };
+    const addFill = (k, h, pts) => {
+      const p = new Float32Array(pts.length * 2);
+      pts.forEach((q, i) => { const f = fix(q[0], q[1]); p[2 * i] = f[0]; p[2 * i + 1] = f[1]; });
+      fills.push({ k, h, p });
+    };
+    const lerpP = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     peaks.forEach((p, i) => {
       const front = sil.slice(i + 1);
-      const clip = line => front.reduce((acc, poly) => acc.flatMap(l => clipOutside(l, poly)), [line]);
-      const i0 = r() < 0.6 ? 0 : 1, kr = Math.round(lerp(2, 5, r())), kEnd = r() < 0.5 ? 0 : 1;
-      const m = p.left.slice(i0);
-      for (let k = 7; k >= kr; k--) m.push(p.right[k]);
-      clip(m).forEach(l => main.push(l));
-      const t = [];
-      for (let k = kr; k >= kEnd; k--) t.push(p.right[k]);
-      clip(t).forEach(l => thin.push(l));
-      // 背光一侧（右边）：山脊线到右坡之间
-      const rb = [p.ax + (p.rx - p.ax) * 0.2, p.by];
-      const ridge = s => [lerp(p.ax, rb[0], s) + Math.sin(s * Math.PI) * (p.rx - p.ax) * 0.06, lerp(p.ay, rb[1], s)];
-      const inset = (f, k) => { const q = p.right[k], s = (q[1] - p.ay) / (p.by - p.ay || 1), rp = ridge(clamp(s, 0, 1)); return [lerp(rp[0], q[0], f), q[1]]; };
-      const poly = p.right.slice();
-      for (let k = 0; k <= 4; k++) poly.push(ridge(k / 4));
-      const hidden = poly.some(q => front.some(f => pip(q[0], q[1], f)));
-      if (!hidden) {
-        wash.push(poly);
-        const near = [];
-        for (let k = 8; k >= 1; k--) near.push(inset(0.42, k));
-        for (let k = 4; k >= 0; k--) near.push(ridge(k / 4));
-        wash2.push(near);
+      const clip = line => front.reduce((acc, s) => acc.flatMap(l => clipOutside(l, s.poly, s.bb)), [line]);
+      const hidden = q => front.some(s => pip(q[0], q[1], s.poly));
+      const N = p.N, pts = p.pts;
+      const dec = pts.filter((q, k) => k % 2 === 0 || k === p.ip || k === N);   // 晕用的山脊线，点少一半
+      if (p.far) {
+        // 远山：一道细脊线，两头都轻
+        const a0 = Math.round(N * lerp(0.05, 0.2, r())), a1 = N - Math.round(N * lerp(0.05, 0.22, r()));
+        const seg = pts.slice(a0, a1 + 1).map((q, k, arr) => [q[0], q[1], lerp(0.3, 0.62, Math.sin(Math.PI * k / Math.max(1, arr.length - 1)))]);
+        clip(seg).forEach(l => addLine(L_FAR, p.h, l));
+        addFill(F_FAR, p.h, dec);
+        return;
       }
-      if (C.tex && p.h > 7) {
-        for (let j = 0; j < C.tex; j++) {
-          const f = j === 0 ? lerp(0.45, 0.6, r()) : lerp(0.72, 0.85, r());
-          const a = Math.round(lerp(4, 6, r())), b = Math.round(lerp(1, 3, r()));
-          const l = [];
-          for (let k = a; k >= b; k--) l.push(inset(f, k));
-          clip(l).forEach(x => tex.push(x));
+      const base = C.stroke;
+      // 勾山：从峰顶往左、往右各一笔；坡上可能断一下，断开以后再起一笔（略轻）
+      const flank = (dir) => {
+        const end = dir < 0 ? Math.round(N * lerp(0.0, 0.16, r())) : N - Math.round(N * lerp(0.0, 0.2, r()));
+        const seq = [];
+        for (let k = p.ip; dir < 0 ? k >= end : k <= end; k += dir) seq.push(pts[k]);
+        if (seq.length < 2) return;
+        const pieces = [];
+        if (seq.length > 6 && r() < 0.5) {
+          const j = 2 + Math.floor(r() * (seq.length - 5));
+          pieces.push([seq.slice(0, j + 1), 1], [seq.slice(j + 2), lerp(0.7, 0.85, r())]);
+        } else pieces.push([seq, 1]);
+        for (const [s, f] of pieces) {
+          if (s.length < 2) continue;
+          clip(pressure(s, r, base * f * lerp(1.0, 1.15, r()), base * lerp(0.24, 0.36, r()))).forEach(l => addLine(L_RIDGE, p.h, l));
+        }
+      };
+      flank(-1); flank(1);
+      // 峰顶往背光一侧下来的那一道（分开向阳、背光两面），和背光一侧的范围
+      const foot = [p.ax + (pts[N][0] - p.ax) * lerp(0.12, 0.34, r()), p.by - p.h * lerp(0.0, 0.1, r())];
+      const bow = (r() - 0.3) * p.w * 0.09;
+      const S = u => { const q = lerpP([p.ax, p.ay], foot, u); return [q[0] + bow * Math.sin(Math.PI * u), q[1]]; };
+      const F = u => { const t = p.ip + u * (N - p.ip), k = Math.min(N - 1, Math.floor(t)); return lerpP(pts[k], pts[k + 1], t - k); };
+      if (p.h >= 4.5) {
+        const u0 = lerp(0.05, 0.16, r()), u1 = lerp(0.42, 0.85, r()), sp = [];
+        for (let k = 0; k <= 4; k++) sp.push(S(lerp(u0, u1, k / 4)));
+        clip(pressure(sp, r, base * lerp(0.5, 0.65, r()), base * 0.22)).forEach(l => addLine(L_SPINE, p.h, l));
+      }
+      // 皴：背光一侧，顺着山势往下的短线；靠山脊和靠外边的多，下面少
+      if (p.h >= 4.5) {
+        const n = clamp(Math.round(p.h * lerp(0.3, 0.5, r())), 1, 9);
+        for (let j = 0; j < n; j++) {
+          const f0 = lerp(0.18, 0.95, Math.pow(r(), 0.65)), u0 = 0.05 + Math.pow(r(), 1.5) * 0.62;
+          const du = lerp(0.15, 0.34, r()), drift = lerp(-0.25, 0.12, r()), cp = [];
+          for (let k = 0; k <= 3; k++) {
+            const u = Math.min(1, u0 + du * k / 3);
+            cp.push(lerpP(S(u), F(u), clamp(f0 + drift * k / 3, 0.08, 0.97)));
+          }
+          clip(pressure(cp, r, base * lerp(0.42, 0.58, r()), base * 0.2)).forEach(l => addLine(L_CUN, p.h, l, j));
         }
       }
+      // 晕：山脊下面一层淡金（下边缘不齐，往下就没了），背光一侧深一点的磁青
+      const ph = r() * 30, top = dec.map(q => q.slice());
+      for (let k = dec.length - 1; k >= 0; k--) {
+        const q = dec[k], fr = 0.36 * (0.7 + 0.6 * noise1(k * 0.7 + ph, 74));
+        top.push([q[0], q[1] + fr * (p.by - q[1])]);
+      }
+      addFill(F_TOP, p.h, top);
+      const shade = [];
+      for (let k = 0; k <= 4; k++) shade.push(S(k / 4));
+      for (let k = 4; k >= 0; k--) shade.push(F(k / 4));
+      if (!shade.some(hidden)) addFill(F_SHADE, p.h, shade);
     });
-    // 整簇略微倾斜，朝向各不相同
-    const skew = lerp(-0.14, 0.14, r());
-    const fix = l => Float32Array.from(l.flatMap(q => [q[0] - q[1] * skew, q[1]]));
-    const g = { main: main.map(fix), thin: thin.map(fix), tex: tex.map(fix), wash: wash.map(fix), wash2: wash2.map(fix) };
-    let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
-    for (const k of ['main', 'thin', 'wash']) for (const l of g[k]) { const bb = bboxOf(l); a = Math.min(a, bb[0]); b = Math.min(b, bb[1]); c = Math.max(c, bb[2]); d = Math.max(d, bb[3]); }
-    g.bbox = [a, b, c, d];
-    return g;
+    // 坡脚
+    const ft = plan.foot;
+    if (ft) {
+      const seq = [];
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6;
+        seq.push([lerp(ft.x0, ft.x1, t), ft.y + ft.amp * Math.sin(t * 5.2 + ft.ph), lerp(0.28, 0.6, Math.sin(Math.PI * t))]);
+      }
+      const j = 2 + Math.floor(r() * 3);
+      if (r() < 0.5) { addLine(L_FOOT, plan.h0, seq.slice(0, j + 1)); addLine(L_FOOT, plan.h0, seq.slice(j + 1)); }
+      else addLine(L_FOOT, plan.h0, seq);
+    }
+    return { lines, fills, bbox: plan.bbox };
   }
 
   function buildMountains(mask, riverLines) {
@@ -552,8 +671,13 @@ window.SH = window.SH || {};
       }
       return true;
     }
-    RANGES.forEach(([, cls, pts], ri) => {
-      const C = MCLS[cls];
+    const put = (plan, x, y, lv, cls, r) => {
+      const g = inkCluster(r, plan);
+      g.x = x; g.y = y; g.lvl = lv; g.cls = cls; g.rev = 0;
+      glyphs.push(g); addGrid(g, glyphs.length - 1);
+    };
+    RANGES.forEach(([name, cls, pts], ri) => {
+      const C = MCLS[cls], near = NEAR_RANGES.has(name);
       const P = pts.map(([lo, la]) => project(lo, la));
       const cum = [0];
       for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
@@ -570,32 +694,33 @@ window.SH = window.SH || {};
         const kz = K0REF * Lv.z, sz = Math.pow(Lv.z, GROW);
         const hMean = (C.h[0] + C.h[1]) / 2 * Lv.size;
         const stepKm = hMean * (C.asp[0] + C.asp[1]) / 2 * (1 + (C.n[0] + C.n[1]) * 0.16) * sz / kz;
-        for (let s = r() * stepKm * 0.6 - stepKm * 0.2; s < total + stepKm * 0.2; s += stepKm * lerp(0.55, 1.2, r())) {
+        // 沿山脉走：密的地方大山一簇挨一簇，稀的地方断开留白；两头的山小一些
+        const gap = C.gap - (near ? 0.2 : 0) + lv * 0.05;
+        const endKm = Math.min(total * 0.22, 420);
+        const pace = near ? 0.7 : cls === 'L' ? 0.85 : 1;   // 燕山、太行和几道大山走得密一点
+        for (let s = r() * stepKm * 0.6 - stepKm * 0.2; s < total + stepKm * 0.2; s += stepKm * pace * lerp(0.45, 1.15, r())) {
           const ss = clamp(s, 0, total);
           const [px, py, tx, ty] = at(ss);
-          let dn = noise1(ss / 190 + ri * 3.7, 40 + ri);
+          let dn = noise1(ss / 190 + ri * 3.7, 40 + ri) * 0.78 + noise1(ss / 64 + ri * 1.9, 60 + ri) * 0.22;
           for (const e of events) if (Math.hypot(px - e[0], py - e[1]) < 160) dn += 0.3;
-          if (dn < C.gap) continue;
-          for (let a = 0; a < C.tries; a++) {
-            const off = (r() * 2 - 1) * C.band * (a === 0 ? 0.55 : 1);
+          if (dn < gap) continue;
+          const big = lerp(0.74, 1.12, smooth(gap, gap + 0.32, dn)) * lerp(0.66, 1, smooth(0, endKm, ss) * smooth(0, endKm, total - ss));
+          for (let a = 0; a < C.tries + (near ? 2 : 0); a++) {
+            const off = (r() * 2 - 1) * C.band * (a === 0 ? 0.4 : 1);
             const along = (r() - 0.5) * stepKm * 0.5;
             const x = px + (-ty) * off + tx * along, y = py + tx * off + ty * along;
-            const g = makeCluster(r, C, Lv.size);
-            if (accept(g, x, y, lv)) {
-              g.x = x; g.y = y; g.lvl = lv; g.cls = cls; g.stroke = C.stroke;
-              g.rev = 0;
-              glyphs.push(g); addGrid(g, glyphs.length - 1);
-            }
+            const plan = planCluster(r, C, Lv.size * big * (a === 0 ? 1 : lerp(0.7, 0.95, r())), lv > 0);
+            if (accept(plan, x, y, lv)) put(plan, x, y, lv, cls, r);
           }
         }
         // 山带外面零星几个小山包（散一点）
-        const strays = Math.round(total / 900 * (lv + 1));
+        const strays = Math.round(total / 900 * (lv + 1) * (near ? 1.5 : 1));
         for (let k = 0; k < strays; k++) {
           const [px, py, tx, ty] = at(r() * total);
           const off = (r() < 0.5 ? -1 : 1) * C.band * lerp(1.25, 2.1, r());
           const x = px + (-ty) * off, y = py + tx * off;
-          const g = makeCluster(r, MCLS.S, Lv.size * lerp(0.75, 0.95, r()));
-          if (accept(g, x, y, lv)) { g.x = x; g.y = y; g.lvl = lv; g.cls = 'S'; g.stroke = MCLS.S.stroke; g.rev = 0; glyphs.push(g); addGrid(g, glyphs.length - 1); }
+          const plan = planCluster(r, MCLS.S, Lv.size * lerp(0.7, 0.95, r()), false);
+          if (accept(plan, x, y, lv)) put(plan, x, y, lv, 'S', r);
         }
       });
     });
@@ -692,7 +817,7 @@ window.SH = window.SH || {};
       stats: { staticMs: 0, frames: 0, prepMs: P.ms, glyphs: P.glyphs.length },
       profile: null,          // 设成数组时，每次重画不动的画面都把耗时记进去（量帧数用）
     };
-    let paper = null, paperPattern = null, dirty = true, lastSig = '';
+    let paper = null, paperPattern = null, dirty = true, lastSig = '', liteShown = false, movedAt = 0;
     let anim = null;        // flyTo
     let inertia = null;     // { vx, vy } 像素/秒
     let wheel = null;       // { s, ax, ay }
@@ -971,7 +1096,7 @@ window.SH = window.SH || {};
       for (const L of list) {
         if (!hit(L.bbox, R)) continue;
         const p = L.pts, n = p.length >> 1, all = L.bbox[0] >= R[0] && L.bbox[2] <= R[2] && L.bbox[1] >= R[1] && L.bbox[3] <= R[3];
-        let pen = -1;
+        let pen = -2;   // -2：这条线还没下笔（不能用 -1：-1 是“笔尖”那一档，用了它新的一条线会从上一条线的笔尖直接连过来）
         let ax = ox + p[0] * k, ay = oy - p[1] * k;
         for (let i = 0; i < n - 1; i++) {
           const x0 = p[2 * i], y0 = p[2 * i + 1], x1 = p[2 * i + 2], y1 = p[2 * i + 3];
@@ -995,7 +1120,7 @@ window.SH = window.SH || {};
       return paths;
     }
 
-    function drawStatic(g) {
+    function drawStatic(g, lite) {
       const t0 = performance.now();
       const W = view.W, H = view.H, u = view.ui.u, fx = view.fx, s = view.cam.s, k = view.k0 * s;
       const lvl = s >= 2.2 ? 'hi' : 'lo';
@@ -1105,7 +1230,7 @@ window.SH = window.SH || {};
       g.globalAlpha = 1; g.lineWidth = lw(1.6); g.strokeStyle = '#fff6d8'; g.stroke(cp.fresh);
 
       // 山
-      drawMountains(g, R, k, u, gold);
+      drawMountains(g, R, k, u, gold, lite);
 
       // 数据范围的边：淡回纸色（只有拉远或拖到边上才看得见）
       drawRangeFade(g, k);
@@ -1208,7 +1333,8 @@ window.SH = window.SH || {};
       }
     }
 
-    function drawMountains(g, R, k, u, gold) {
+    // lite：镜头正在动，只勾山的那两笔（皴、晕、远山、坡脚停下来再补）
+    function drawMountains(g, R, k, u, gold, lite) {
       const fx = view.fx, s = view.cam.s, W = view.W, H = view.H;
       const sz = u * Math.pow(s, GROW);
       const la = MLEVELS.map((L, i) => (i === 0 ? 1 : smooth(L.z * 0.78, L.z, s)));
@@ -1216,6 +1342,12 @@ window.SH = window.SH || {};
       const get = (key) => { let p = groups.get(key); if (!p) { p = new Path2D(); groups.set(key, p); } return p; };
       const ox = W / 2 - view.cam.x * k, oy = H / 2 + view.cam.y * k;
       const intro = fx.mtn;
+      // 看得见多大才画（山在屏幕上的高，像素）：第 j 道皴 9.5 + 2.6j（刚过的那 2.6 像素里淡一半）；山脊下来那一道 6；
+      // 背光一侧的深色 5；山脊下的淡金 6；远山 4（打开时的全览里远山大多太小，推近了才出来）
+      const cunMin = 9.5 * u, cunStep = 2.6 * u, spineMin = 6 * u, shadeMin = 5 * u, topMin = 6 * u, farMin = 4 * u;
+      const hw = 0.5 * u * Math.pow(s, 0.14);   // 笔画的半宽（像素）跟着放大长得很慢
+      // 分组的键：层（0 晕、1 线）× 种类 × 浓淡（淡入时 1–8）
+      const key = (layer, kind, b) => (layer * 8 + kind) * 16 + b;
       for (const gl of P.glyphs) {
         let a = la[gl.lvl];
         if (a < 0.02) continue;
@@ -1224,34 +1356,35 @@ window.SH = window.SH || {};
         const gx = ox + gl.x * k, gy = oy - gl.y * k;
         if (gx + gl.bbox[2] * sz < -10 || gx + gl.bbox[0] * sz > W + 10 || gy + gl.bbox[3] * sz < -10 || gy + gl.bbox[1] * sz > H + 10) continue;
         const b = Math.max(1, Math.round(a * 8));
-        const add = (path, l, close) => {
-          path.moveTo(gx + l[0] * sz, gy + l[1] * sz);
-          for (let i = 2; i < l.length; i += 2) path.lineTo(gx + l[i] * sz, gy + l[i + 1] * sz);
-          if (close) path.closePath();
-        };
-        for (const l of gl.wash) add(get('w' + b), l, true);
-        for (const l of gl.wash2) add(get('v' + b), l, true);
-        for (const l of gl.main) add(get('m' + gl.cls + b), l);
-        for (const l of gl.thin) add(get('t' + b), l);
-        if (sz > 1.25 * u) for (const l of gl.tex) add(get('x' + b), l);
-      }
-      const grow = Math.pow(s, 0.14);
-      g.lineJoin = 'round'; g.lineCap = 'round';
-      for (const [key, path] of groups) {
-        const b = +key.slice(-1) / 8, kind = key[0];
-        if (kind === 'w') { g.globalAlpha = b; g.fillStyle = 'rgba(2,6,18,0.26)'; g.fill(path); }
-        else if (kind === 'v') { g.globalAlpha = b; g.fillStyle = 'rgba(2,6,18,0.16)'; g.fill(path); }
-      }
-      for (const [key, path] of groups) {
-        const b = +key.slice(-1) / 8, kind = key[0];
-        if (kind === 'm') {
-          const C = MCLS[key[1]];
-          g.globalAlpha = b * 0.92; g.strokeStyle = gold; g.lineWidth = Math.max(0.5, C.stroke * u * grow); g.stroke(path);
-        } else if (kind === 't') {
-          g.globalAlpha = b * 0.62; g.strokeStyle = gold; g.lineWidth = Math.max(0.45, 0.68 * u * grow); g.stroke(path);
-        } else if (kind === 'x') {
-          g.globalAlpha = b * 0.42 * smooth(1.25, 1.7, sz / u); g.strokeStyle = gold; g.lineWidth = Math.max(0.4, 0.55 * u * grow); g.stroke(path);
+        if (!lite) for (const f of gl.fills) {
+          const hf = f.h * sz;
+          if (f.k === F_SHADE ? hf < shadeMin : f.k === F_TOP ? hf < topMin : hf < farMin) continue;
+          const path = get(key(0, f.k, b)), p = f.p;
+          path.moveTo(gx + p[0] * sz, gy + p[1] * sz);
+          for (let i = 2; i < p.length; i += 2) path.lineTo(gx + p[i] * sz, gy + p[i + 1] * sz);
+          path.closePath();
         }
+        for (const l of gl.lines) {
+          let kind = l.k;
+          if (lite && kind !== L_RIDGE) continue;
+          const hp = l.h * sz;
+          if (kind === L_CUN) { const need = cunMin + l.j * cunStep; if (lite || hp < need) continue; if (hp < need + cunStep) kind = L_CUN_HALF; }
+          else if ((kind === L_SPINE && hp < spineMin) || (kind === L_FAR && hp < farMin)) continue;
+          // 细带：沿一边走过去、沿另一边走回来，两头各收成一个尖
+          const p = l.p, nv = l.nv, w = l.w, n = w.length, path = get(key(1, kind, b));
+          const h0 = Math.max(0.2, w[0] * hw), h1 = Math.max(0.2, w[n - 1] * hw);
+          path.moveTo(gx + p[0] * sz - nv[1] * h0, gy + p[1] * sz + nv[0] * h0);
+          for (let i = 0; i < n; i++) { const r = Math.max(0.2, w[i] * hw); path.lineTo(gx + p[2 * i] * sz + nv[2 * i] * r, gy + p[2 * i + 1] * sz + nv[2 * i + 1] * r); }
+          path.lineTo(gx + p[2 * n - 2] * sz + nv[2 * n - 1] * h1, gy + p[2 * n - 1] * sz - nv[2 * n - 2] * h1);
+          for (let i = n - 1; i >= 0; i--) { const r = Math.max(0.2, w[i] * hw); path.lineTo(gx + p[2 * i] * sz - nv[2 * i] * r, gy + p[2 * i + 1] * sz - nv[2 * i + 1] * r); }
+          path.closePath();
+        }
+      }
+      for (const kk of [...groups.keys()].sort((x, y) => x - y)) {
+        const path = groups.get(kk), b = (kk & 15) / 8, kind = (kk >> 4) & 7, layer = kk >> 7;
+        g.globalAlpha = b * (layer === 0 ? F_ALPHA[kind] : L_ALPHA[kind]);
+        g.fillStyle = layer === 0 && kind === F_SHADE ? '#02060f' : gold;
+        g.fill(path);
       }
     }
 
@@ -1403,8 +1536,14 @@ window.SH = window.SH || {};
       if (!paper) return;
       const c = view.cam, f = view.fx;
       const sig = [c.x.toFixed(3), c.y.toFixed(3), c.s.toFixed(5), f.paper, f.wash, f.front, f.mtn, f.waves, f.focusId, f.spot.toFixed(3)].join('|');
-      if (dirty || sig !== lastSig) {
-        drawStatic(cctx);
+      // 镜头或开场参数一直在变（拖动、缩放、飞过去、开场）时，每帧都要重画不动的那一层：这时山只勾轮廓（省时间），
+      // 停下来 0.2 秒以后再补画一次全的（拖动时鼠标事件和帧对不齐，中间偶尔一帧没动，不算停）
+      const moving = lastSig !== '' && sig !== lastSig, t = performance.now();   // 用真的时钟（截图时 now 是停住的）
+      if (moving) movedAt = t;
+      if (dirty || moving || (liteShown && t - movedAt > 200)) {
+        const lite = moving || (liteShown && t - movedAt <= 200);
+        drawStatic(cctx, lite);
+        liteShown = lite;
         lastSig = sig; dirty = false;
       }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
