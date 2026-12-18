@@ -98,24 +98,6 @@ for(let x of [405,849,1270,1720]){
  }
 }
 batch(street)
-function figure(n,i){
- const r=group(scene,n.x,0,n.y),coat=i===-1?0x933225:[0x46646a,0x945949,0x51614e,0x435469,0x725156][i%5],armor=[-1,3,4,7,9,11,17,18].includes(i),limbs=[]
- part(r,0,29,0,22,23,16,armor?0x38454b:coat,cone)
- part(r,0,20,0,24,14,19,coat,cone);part(r,0,25,0,22,4,16,wood,round)
- part(r,0,25,8,6,4,2,gold);part(r,0,46,0,14,17,14,0xd69f72,orb)
- part(r,0,50,-1,15,11,15,armor?roof:i===13?0xaaa49c:0x352d29,orb)
- if(armor){part(r,0,49,0,19,2,19,roof,round);part(r,0,55,0,5,8,5,red,cone)
- for(let j=0;j<3;j++)part(r,0,29+4*j,0,20-j,1,16,0x977d59,round)}
- else part(r,0,54,-3,7,7,7,wood,orb)
- for(let a of [-1,1]){
- part(r,3*a,46,6,2,1,1,wood);let leg=group(r,a*5,18,0),arm=group(r,a*11,38,0)
- part(leg,0,-8,0,7,15,8,0x30363a);part(leg,0,-15,2,8,6,12,0x332d29)
- part(arm,0,-8,0,8,17,10,coat);part(arm,0,-17,0,6,7,6,0xd69f72,orb);limbs.push(leg,arm)
- }
- if(i<0){part(r,0,34,-9,18,10,6,0x67412d);part(r,0,32,-12,3,46,4,wood).rotation.z=.64}
- const shadow=part(r,6,.65,-4,42,.4,27,0x8a7560,round);shadow.rotation.y=.5; if(i===13||i===1)part(r,11,16,5,2,32,2,wood,round); if(i===5){part(r,14,24,7,3,28,3,wood);part(r,14,37,7,14,7,7,roof)}
- return {r,limbs,n,tag:i<0?null:label(r,n.name,0,74,0,57),step:0}
-}
 const cast=[figure(p,-1),...people.map(figure)]
 const walls3=bays.map(x=>{
  const m=part(battle,x,34,302,294,70,57,0x68787a);m.material=m.material.clone()
@@ -137,7 +119,7 @@ function draw(){
  let fight=phase===2;street.visible=!fight;battle.visible=fight;target=null
  if(!fight)for(let n of people)if(dist(n,p)<100&&(!target||dist(n,p)<dist(target,p)))target=n
  cast.forEach(({r,n,limbs,tag},i)=>{
- r.visible=!fight||i===0
+ r.visible=i===0||(!fight&&dist(n,p)<710)
  if(!r.visible)return
  let dx=n.x-r.position.x,dz=n.y-r.position.z,d=Math.hypot(dx,dz)
  if(d>.01){r.rotation.y=Math.atan2(dx,dz);cast[i].step+=d*.095}
@@ -145,11 +127,11 @@ function draw(){
  else if(i)r.rotation.y=n.y>580?Math.PI:0
  else r.rotation.y=Math.PI-yaw
  r.position.set(n.x,0,n.y)
- limbs.forEach((o,j)=>o.rotation.x=(d>.01?.69*Math.sin(cast[i].step):0)*([0,3].includes(j)?1:-1))
+ cast[i].pose(cast[i].step,d>.01?1:0)
  if(tag)tag.visible=n===target
  })
- let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=154
- for(let i=8;i<=154;i+=4){
+ let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=115
+ for(let i=8;i<=115;i+=4){
  let x=p.x-sx*i,z=p.y-sz*i
  if(x<16||x>1784||z<16||z>1084||(!fight&&houses.some(h=>x>h.x-18&&x<h.x+h.w+18&&z>h.y-27&&z<h.y+h.h+27))){radius=Math.max(8,i-6);break}
  }
@@ -160,7 +142,7 @@ function draw(){
  walls3.forEach((o,i)=>o.material.color.set(ice[i]>t?0x9ceaff:0x596569))
  marker.position.x=ladder.position.x=bays[attack()];ladder.rotation.z=hit?1.4:0;marker.visible=!hit
  }
- renderer.render(scene,cam)
+ $("hint").hidden=!box.hidden;if(focus&&!box.hidden&&!fight){const o=cast[people.indexOf(focus)+1].r,ang=o.rotation.y+.19,h=o.scale.y*51;cam.position.set(focus.x+Math.sin(ang)*27,h+2,focus.y+Math.cos(ang)*27);cam.lookAt(focus.x,h-1,focus.y);cast[0].r.visible=false;cast[people.indexOf(focus)+1].tag.visible=false}renderer.render(scene,cam)
  let destination=fight?(water?{x:bays[attack()],y:390}:well):flag
  let angle=Math.atan2(destination.x-p.x,p.y-destination.y)-yaw
  let arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
@@ -168,3 +150,4 @@ function draw(){
  $('hint').textContent=t<until?notice:fight?'E 汲水 / 泼水　·　提前两秒结冰':target?'E 交谈 · '+target.name:phase===1?'东街赤旗 · E 报到':'WASD 移动　拖动视角　Shift 跑　E 互动　I 行囊'
  $('clock').textContent=time(t)+' / 30:00　'+(paused?'继续':'暂停')
 }
+requestAnimationFrame(frame)

@@ -35,7 +35,8 @@ with sync_playwright() as pw:
   ev(f'request(people[{i}])')
   page.get_by_role('button',name=choice).click()
  assert ev("jobs.has('还桶')&&money===27&&!jobs.has('箭束')&&seen.size===20")
- ev("paused=false;advance(1440);request(people[13])")
+ ev("paused=false;advance(1440-t);request(people[13])")
+ assert ev('phase===3&&t>=1440')
  page.get_by_text('问起那只桶').click()
  assert ev("box.innerText.includes('热汤')")
  assert not errors,errors

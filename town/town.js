@@ -109,5 +109,5 @@ onkeyup=e=>keys.delete(e.key.toLowerCase())
 onblur=()=>keys.clear()
 let last=performance.now()
 document.onvisibilitychange=()=>{last=performance.now();keys.clear()}
-function frame(now){let dt=(now-last)/1000;last=now;advance(dt);move(Math.min(dt,.045));draw();requestAnimationFrame(frame)}
-requestAnimationFrame(frame)
+function frame(now){let dt=Math.max(0,(now-last)/1000);last=now;advance(dt);move(Math.min(dt,.045));draw();requestAnimationFrame(frame)}
+// Start after scene initialization
