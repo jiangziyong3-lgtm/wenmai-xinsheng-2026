@@ -1,0 +1,16 @@
+{
+  "prompt": "Professional UHD skin texture map for a realistic 3D human character, raw UV albedo texture. Middle-aged East Asian male laborer, sun-baked weathered medium tan skin, subtle uneven mottling and pores. Strictly flat orthographic 2D color texture, NO shading, NO directional light, NO highlights. Featureless neutral warm-gray background. Top: face front view, the face fills a broad oval from hairline to chin, anatomical bilateral symmetry, closed neutral mouth, individual eyelids around open eyeballs, natural dark eyebrows, short stubble along jaw and upper lip, detailed nose nostrils and cheek pores. Below on left: back of the head and neck skin. Below on right: side of head with ear and cheek. Surrounding: small patches of rough elbow, forearm, back of hand and neck skin. No hair on top of skull or sideburns, bald skin surface only. No text, no borders.",
+  "edit_reference": null,
+  "version": "Qwen-Image-2.1 local",
+  "seed": 14492,
+  "output": {
+    "filename": "skin_00001_.png",
+    "subfolder": "Qwen21",
+    "type": "output",
+    "metadata": {
+      "kind": "image",
+      "width": 512,
+      "height": 512
+    }
+  }
+}

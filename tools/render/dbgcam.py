@@ -1,0 +1,2 @@
+﻿import bpy
+bpy.ops.wm.open_mainfile(filepath=r'D:\03_工程项目\261218比赛\tools\render\pristine.blend');a=next(x for x in bpy.data.objects if x.type=='ARMATURE');print('BONES',[(k,tuple(round(x,3) for x in a.data.bones[k].head_local),tuple(round(x,3) for x in a.data.bones[k].tail_local)) for k in ['eye.L','root','head','foot.L','upperleg02.L','upperarm01.L']]);print('MESH',[(o.name,o.dimensions[:]) for o in bpy.data.objects if o.name.startswith('绛色围巾') or o.name.startswith('Eyes')]);print('MID')

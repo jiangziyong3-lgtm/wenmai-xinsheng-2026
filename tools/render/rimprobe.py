@@ -1,0 +1,4 @@
+﻿import bpy, numpy as np
+bpy.ops.wm.open_mainfile(filepath=r'D:\03_工程项目\261218比赛\tools\render\pristine.blend')
+for name in ['盔沿 · rolled iron lip','盔沿 · rolled iron lip.001','盔沿 · rolled iron lip.002','盔沿 · rolled iron lip.003']:
+ o=bpy.data.objects[name];V=np.array([v.co[:] for v in o.data.vertices]);print('RIM',name,V.min(0),V.max(0),'group',[(g.name,g.index) for g in o.vertex_groups]);o.modifiers.remove(o.modifiers[0]);o.modifiers.remove(o.modifiers[0]);ctx=bpy.context;ctx.view_layer.objects.active=o;ctx.view_layer.update();deps=ctx.evaluated_depsgraph_get();print('WITHSOLID',o.name,np.array([v.co[:] for v in o.evaluated_get(deps).data.vertices]).min(0));o.modifiers.remove(o.modifiers[0]);deps=ctx.evaluated_depsgraph_get();print('NOSOLID',o.name,np.array([v.co[:] for v in o.evaluated_get(deps).data.vertices]).min(0),'tags',[(g.name,g.weight) for g in o.data.vertices[0].groups],o.data.vertices[0].co[:]);
