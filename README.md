@@ -2,8 +2,6 @@
 
 @ChisaTocris 使用 Claude，@jiangziyong3-lgtm 使用 Codex。Claude 是主脑，负责总体设计、接口、主线与最终合并：判断和预测由 Claude Fable 5.2 Max 负责，代码由 Claude Opus 5.5 Max 编写。Codex 负责守城、烽火、修城、特效、测试和交叉审查。两位队员保留最终决定权。
 
-本文件在线版：https://team.felixqfanshop.com/README.md 。以仓库根目录的 README.md 为准，每次修改后同步到在线版。
-
 ## 第一次接入
 私有仓库 https://github.com/jiangziyong3-lgtm/wenmai-xinsheng-2026 。先确认登录账号有写权限。如出现 404，请联系仓库所有者核对邀请及账号权限。无需交换令牌、密码或邮箱。
 
