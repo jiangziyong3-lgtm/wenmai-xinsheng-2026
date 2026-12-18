@@ -67,7 +67,7 @@ function frontier(){
  let x=v.getX(i),z=v.getZ(i),d=Math.hypot(x,z*1.35)
  v.setY(i,Math.max(0,Math.min(1,(d-1070)/590))*(490+180*Math.cos(x*.005)+120*Math.sin(z*.007)+rand()*135+170*Math.sin(x*.001+z*.003))-80)
  }
- geo.computeVertexNormals();let o=new T.Mesh(geo,surface(3,56,56,0x646d75));o.position.set(900,0,550);scene.add(o)
+ geo.computeVertexNormals();let o=new T.Mesh(geo,surface(3,56,56,0x646d75));o.position.set(900,0,550);battle.add(o)
  const fog=new T.BufferGeometry(),coords=[]
  for(let i=0;i<1550;i++)coords.push(rand()*1900,rand()*420,rand()*1300)
  fog.setAttribute('position',new T.Float32BufferAttribute(coords,3))

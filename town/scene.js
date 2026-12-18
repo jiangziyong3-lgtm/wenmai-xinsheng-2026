@@ -1,6 +1,6 @@
-const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,1,5000),renderer=new T.WebGLRenderer({canvas:c,antialias:true})
+const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,1,36000),renderer=new T.WebGLRenderer({canvas:c,antialias:true})
 const street=new T.Group(),battle=new T.Group(),sky=0xa5b2bb,surface=buildSurfaces()
-scene.add(street,battle);scene.background=new T.Color(sky);scene.fog=new T.FogExp2(sky,.00073)
+scene.add(street,battle);scene.background=new T.Color(sky);scene.fog=new T.FogExp2(sky,.000091)
 scene.add(new T.HemisphereLight(0xdce6f4,0x9c8b79,1.85))
 const sun=new T.DirectionalLight(0xffefd9,2.35);sun.position.set(-500,800,400);scene.add(sun,sun.target);renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-420,right:420,top:420,bottom:-420,near:10,far:2100});sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.6;sun.shadow.bias=-.00025
 const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(.5,.5,1,12),cone=new T.CylinderGeometry(.32,.5,1,10),orb=new T.SphereGeometry(.5,12,9),mats=new Map()
@@ -48,17 +48,6 @@ for(const [i,b] of houses.entries()){
  part(r,0,113,103,315,15,16,wood);tileRoof(r,276,254,122);label(r,b.name,0,105,128,61);r.scale.y=[1,.82,.94,1.14,.97,.91,1.04,.85][i]
  for(let x of [-115,115]){part(r,x,16,78,32,32,32,wood);part(r,x,32,78,34,4,34,gold)}
 }
-for(let side of [-1,1]){
- let r=group(street,900+side*920,0,550);r.rotation.y=-side*Math.PI/2
- for(let a of [-1,1])part(r,a*335,78,0,510,156,58,0x646564).material=surface(0,6,2)
- part(r,0,145,0,220,62,60,0x696966).material=surface(0,3,.8);part(r,0,220,0,218,88,106,red)
- for(let j=-14;j<=14;j++)part(r,j*40,166,22,27,26,20,0x77746b)
- for(let j=-3;j<=3;j++)part(r,j*29,224,56,20,43,4,wood)
- tileRoof(r,238,170,260);label(r,'居庸关',0,148,40,94)
- part(r,0,56,-15,159,112,12,wood)
- for(let i=-3;i<=3;i++)for(let j=1;j<=5;j++)part(r,i*20,j*18,-7,4,4,5,gold,orb)
- part(street,900,68,550+side*570,1900,136,42,0x77756d).material=surface(0,22,2)
-}
 function banner(parent,x,z){
  part(parent,x,75,z,3,150,3,wood);part(parent,x+23,120,z,46,64,3,red);part(parent,x+23,120,z,20,20,4,gold).rotation.z=.785
 }
@@ -86,15 +75,15 @@ for(const [i,b] of houses.entries()){
  for(let m=-1;m<=1;m++)part(street,x+m*5,32,z,4,16,4,0xc49b55,round)
  }
 }
-for(let x of [405,849,1270,1720]){
+for(let x of [405,1270,1720]){
  for(let z of [289,800]){
  part(street,x,75,z,9,150,9,wood,round)
  part(street,x,145,z,10,8,88,wood)
  part(street,x,115,z,2,53,70,0x4b3029)
  }
 }
-encampment();batch(street)
-const cast=[guard(p,-1),...people.map((n,i)=>[3,4,7,9,11,17,18].includes(i)?guard(n,i):figure(n,i))]
+encampment();landscape();batch(street);setupRadar()
+const cast=[guard(p,-1),...people.map((n,i)=>guard(n,i))]
 for(const actor of cast)actor.r.traverse(m=>{if(m.isMesh&&!m.material.transparent){m.castShadow=true;m.receiveShadow=true}})
 const walls3=bays.map(x=>{
  const m=part(battle,x,34,302,294,70,57,0x68787a);m.material=surface(0,3,1).clone();m.receiveShadow=true
@@ -113,7 +102,7 @@ c.onpointerup=c.onpointercancel=()=>drag=false
 c.onpointermove=e=>{if(drag&&!paused){yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,-.1,.85)}}
 function draw(){
  if(c.width!==innerWidth||c.height!==innerHeight){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
- wind();sun.target.position.set(p.x,0,p.y);sun.position.set(p.x-450,710,p.y-530)
+ wind();sun.target.position.set(p.x,groundY(p.x,p.y),p.y);sun.position.set(p.x-450,groundY(p.x,p.y)+710,p.y-530)
  let fight=phase===2;street.visible=!fight;battle.visible=fight;target=null
  if(!fight)for(let n of people)if(dist(n,p)<100&&(!target||dist(n,p)<dist(target,p)))target=n
  cast.forEach(({r,n,limbs,tag},i)=>{
@@ -128,28 +117,28 @@ function draw(){
  else if(i&&dist(n,p)<140)r.rotation.y=Math.atan2(p.x-n.x,p.y-n.y)
  else if(i)r.rotation.y=n.y>580?Math.PI:0
  else r.rotation.y=Math.PI-yaw
- r.position.set(n.x,0,n.y)
+ r.position.set(n.x,fight?0:groundY(n.x,n.y),n.y)
  cast[i].pose(cast[i].step,d>.01?1:0)
  if(tag)tag.visible=false
  })
  let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=102
  for(let i=8;i<=102;i+=4){
  let x=p.x-sx*i,z=p.y-sz*i
- if(x<16||x>1784||z<16||z>1084||(!fight&&houses.some(h=>x>h.x-18&&x<h.x+h.w+18&&z>h.y-27&&z<h.y+h.h+27))){radius=Math.max(8,i-6);break}
+ if((!fight&&houses.some(h=>x>h.x-18&&x<h.x+h.w+18&&z>h.y-27&&z<h.y+h.h+27))){radius=Math.max(8,i-6);break}
  }
- cam.position.set(p.x-sx*radius,53+radius*Math.tan(pitch),p.y-sz*radius)
- cam.lookAt(p.x+sx*54,51-54*Math.tan(pitch),p.y+sz*54)
+ const elevation=fight?0:groundY(p.x,p.y);cam.position.set(p.x-sx*radius,elevation+53+radius*Math.tan(pitch),p.y-sz*radius)
+ cam.lookAt(p.x+sx*54,elevation+51-54*Math.tan(pitch),p.y+sz*54)
  cast[0].r.visible=radius>30
  if(fight){
  walls3.forEach((o,i)=>o.material.color.set(ice[i]>t?0xbdeaff:0x9e9e9e))
  marker.position.x=ladder.position.x=bays[attack()];ladder.rotation.z=hit?1.4:0;marker.visible=!hit
  }
- $("hint").hidden=!box.hidden;if(focus&&!box.hidden&&!fight){const o=cast[people.indexOf(focus)+1].r,ang=o.rotation.y+.19,h=cast[people.indexOf(focus)+1].tag?o.scale.y*51:54;cam.position.set(focus.x+Math.sin(ang)*27,h+2,focus.y+Math.cos(ang)*27);cam.lookAt(focus.x,h-1,focus.y);cast[0].r.visible=false;if(cast[people.indexOf(focus)+1].tag)cast[people.indexOf(focus)+1].tag.visible=false}renderer.render(scene,cam)
+ $("hint").hidden=!box.hidden;if(focus&&!box.hidden&&!fight){const o=cast[people.indexOf(focus)+1].r,ang=o.rotation.y+.19,h=cast[people.indexOf(focus)+1].faceHeight;cam.position.set(focus.x+Math.sin(ang)*27,h+2,focus.y+Math.cos(ang)*27);cam.lookAt(focus.x,h-1,focus.y);cast[0].r.visible=false;if(cast[people.indexOf(focus)+1].tag)cast[people.indexOf(focus)+1].tag.visible=false}renderer.render(scene,cam)
  let destination=fight?(water?{x:bays[attack()],y:390}:well):flag
  let angle=Math.atan2(destination.x-p.x,p.y-destination.y)-yaw
  let arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
  $('hud').innerHTML='<small>居 庸 七 日　 /　 '+labels[phase]+'</small><br>'+(fight?(water?'送水至第 '+(attack()+1)+' 段':'井边汲水')+' '+arrow+'　护墙 '+saves:phase===1?'赤旗 '+arrow+'　'+(ready?'已报到':'集合'):money+' 文　相识 '+seen.size+' 人')
- $('hint').textContent=t<until?notice:fight?'E 汲水 / 泼水　·　提前两秒结冰':target?'E 交谈 · '+target.name:phase===1?'东街赤旗 · E 报到':'WASD 移动　拖动视角　Shift 跑　E 互动　I 行囊'
+ $('hint').textContent=t<until?notice:fight?'E 汲水 / 泼水　·　提前两秒结冰':target?'E 交谈 · '+target.name:phase===1?'东街赤旗 · E 报到':'WASD 移动　M 地图　Shift 跑　E 互动　I 行囊'
  $('clock').textContent=time(t)+' / 30:00　'+(paused?'继续':'暂停')
 }
 if(location.search!=='?model')requestAnimationFrame(frame)

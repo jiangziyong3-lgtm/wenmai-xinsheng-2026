@@ -3,9 +3,9 @@
 // radius, centre X, centre Z, front texture centre, back texture centre, UV radius].
 const guardTex=skinMap(guardSheet), guardMeshes=new Map()
 function guard(n,id){
- const r=group(scene,n.x,0,n.y),base=group(r,0,0,0)
- base.rotation.y=0;const scale=id<0?.063:.059+(id%4)*.001
- base.scale.set(-scale,scale,scale)
+ const soldier=[-1,3,4,7,9,11,17,18].includes(id),fit=id>=0?tailor(id,soldier):null;const r=group(scene,n.x,0,n.y),base=group(r,0,0,0)
+ base.rotation.y=0;const scale=id<0?.063:fit.cm*.000356
+ base.scale.set(-scale*(fit?.shoulder||1),scale,scale*(fit?.waist||1))
  const root=group(base,0,1014,0),body=group(root,0,-418,0),skull=group(body,0,263,0)
  const joints=[],panels=[],mt=new T.MeshStandardMaterial({map:guardTex,roughness:.86,side:T.DoubleSide,color:id===-1?0xffffff:[0xe2ddd3,0xcdd8e1,0xe3d6bc][id%3]})
  const shell=mt.clone()
@@ -45,17 +45,17 @@ function guard(n,id){
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(tex,2));geo.setAttribute("profile",new T.Float32BufferAttribute(profile,3));geo.setIndex(indices);geo.computeVertexNormals();guardMeshes.set(hash,geo)
  }
- const mesh=new T.Mesh(guardMeshes.get(hash),shell);parent.add(mesh);return mesh
+ const mesh=new T.Mesh(guardMeshes.get(hash),shell);if(fit)fit.dress(mesh,origin,mode);parent.add(mesh);return mesh
  }
  const torso=[0,418,0],head=[0,155,0]
  form(body,torso,[[158,45,37],[174,88,55],[191,106,62],[217,103,73],[244,94,79],[271,90,82],[302,88,79],[342,86,74],[369,87,75],[387,89,72],[406,83,72],[433,85,73],[445,86,73]],.017)
  form(body,torso,[[397,86,74],[405,89,77],[427,90,77],[435,86,73]])
  form(body,torso,[[139,42,44],[149,62,59],[158,76,65],[168,83,71],[180,86,76],[191,77,78],[203,48,68]],.045)
- form(skull,head,[[44,27,39],[55,38,46],[73,42,51],[81,41,52],[88,41,52],[94,42,53],[102,42,54],[108,40,54],[114,38,54],[120,36,53],[126,35,52],[134,33,51],[142,26,45,0,5],[149,17,33,0,12],[153,7,18,0,19]],0,'face',56)
+ form(skull,head,[[40,32,44],[55,38,46],[73,42,51],[81,41,52],[88,41,52],[94,42,53],[102,42,54],[108,40,54],[114,38,54],[120,36,53],[126,35,52],[134,33,51],[142,26,45,0,5],[149,17,33,0,12],[153,7,18,0,19]],0,'face',56)
  oval(skull,0,-2,0,54,54,55,0x754a36)
  // Domed iron cap with a rolled brim and brass finial.
  const helm=form(skull,head,[[5,.4,.4],[7,5,5],[12,6,6],[18,10,11],[22,15,15],[26,23,26],[36,33,37],[47,40,44],[57,43,50],[65,45,54],[71,55,64],[76,63,72],[80,65,74],[84,61,71],[85,44,54]],0,'',56)
- helm.position.y=3;for(let j=0;j<3;j++){
+ helm.position.y=3;if(!soldier||[7,17].includes(id)){helm.visible=false;form(skull,head,[[6,1,1],[11,19,24],[19,31,34],[30,40,43],[42,43,48],[60,44,50],[69,43,49]],0,"cap")};for(let j=0;j<(soldier?3:0);j++){
  const ring=group(skull,0,0,0)
  const geo=new T.CylinderGeometry(49+j*4,55+j*5,30,36,1,true,1.03,4.22)
  geo.scale(1,1,1.15)
@@ -81,14 +81,14 @@ function guard(n,id){
  const skirtRows=[[422,87,74],[451,94,81],[495,102,85],[548,111,90],[603,123,95],[648,134,101],[660,136,103],[675,137,104]]
  const panelMesh=form(panel,torso,skirtRows,.025,'skirt')
  // Split the hem at the centreline, so each side follows its own thigh.
- if(!guardMeshes.has('split'+s)){
+ if(!guardMeshes.has('split'+id+':'+s)){
  const geo=panelMesh.geometry.clone(),idx=geo.index.array,cut=[]
  for(let k=0;k<idx.length;k+=3)if(s*(geo.attributes.position.getX(idx[k])+geo.attributes.position.getX(idx[k+1])+geo.attributes.position.getX(idx[k+2]))>=0)cut.push(idx[k],idx[k+1],idx[k+2])
- geo.setIndex(cut);guardMeshes.set('split'+s,geo)}
- panelMesh.geometry=guardMeshes.get('split'+s)
+ geo.setIndex(cut);guardMeshes.set('split'+id+':'+s,geo)}
+ panelMesh.geometry=guardMeshes.get('split'+id+':'+s)
  panels.push(panel);joints.push({s,hip,knee,arm,elbow,panel})
  }
- const scabbard=group(body,-93,-6,47);scabbard.rotation.x=.46;scabbard.rotation.z=-.19
+ if(soldier){const scabbard=group(body,-93,-6,47);scabbard.rotation.x=.46;scabbard.rotation.z=-.19
  const iron=0x887355
  part(scabbard,0,-128,0,17,265,23,0x39291e,round);part(scabbard,0,41,0,14,87,16,0x261d18,round);for(let band=0;band<13;band++)part(scabbard,0,band*5.8+5,0,15.3,2.8,17,0x524634,round).rotation.z=.19
  for(const h of [-254,-170,-26,81])part(scabbard,0,h,0,19,9,25,iron,round)
@@ -98,12 +98,12 @@ function guard(n,id){
  for(const [sign,y,z] of [[1,460,74],[-1,461,-72]]){
  const pouch=form(body,torso,[[422,27,3,sign*69,z,192,1200,27],[441,35,12,sign*69,z,192,1200,34],[474,36,17,sign*69,z,192,1200,34],[499,31,10,sign*69,z,192,1200,30],[506,21,2,sign*69,z,192,1200,21]],.023)
  }
- const spear=id>=0?group(body,-143,-72,86):null
+ }const spear=id>=0&&soldier?group(body,-143,-72,86):null
  if(spear){part(spear,0,201,0,15,1050,15,wood,round);part(spear,0,773,0,42,115,42,0x616467,new T.ConeGeometry(.5,1,6))}
- return {r,n,tag:null,step:0,pose(step,move){
- const walk=Math.sin(step)*move,breath=Math.sin(t*1.6+id)
+ return {r,n,faceHeight:scale*917,tag:null,step:0,pose(step,move){
+ const walk=Math.sin(step*(fit?175/fit.cm:1))*move*(fit?.age>60?.66:1),breath=Math.sin(t*1.6+id)
  root.position.y=1014+Math.abs(walk)*12
- body.rotation.x=.013+.008*breath+.115*move;body.rotation.y=.105*walk+.022*breath
+ body.rotation.x=(fit?.age>60?.15:.013)+.008*breath+.115*move;body.rotation.y=.105*walk+.022*breath
  skull.rotation.y=-.12*walk+.08*Math.sin(t*.82+id);skull.rotation.x=-body.rotation.x+.014*breath
  for(const {s,hip,knee,arm,elbow,panel} of joints){
  hip.rotation.x=.52*s*walk-.055;knee.rotation.x=.11+Math.max(0,s*Math.cos(step))*.76*move

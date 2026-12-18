@@ -84,7 +84,7 @@ function advance(dt){
  if(!hit&&(t-1020)%20>=17){hit=true;if(ice[attack()]>t&&ice[attack()]<=t+26){saves++;say('冰面已成，云梯滑落！')}else say('同袍赶来帮你推下云梯')}}
 }
 function attack(){return (wave*3+2+Math.floor(wave/5))%5}
-const solid=(x,y)=>phase!==2&&((Math.abs(x-1120)<54&&Math.abs(y-420)<36)||(Math.abs(x-470)<54&&Math.abs(y-650)<36)||[405,849,1270,1720].some(a=>[289,800].some(b=>Math.hypot(x-a,y-b)<23))||houses.some(b=>Math.hypot(x-clamp(x,b.x,b.x+b.w),y-clamp(y,b.y,b.y+b.h))<19))
+const solid=(x,y)=>phase!==2&&(valleySolid(x,y)||(Math.abs(x-1120)<54&&Math.abs(y-420)<36)||(Math.abs(x-470)<54&&Math.abs(y-650)<36)||[405,1270,1720].some(a=>[289,800].some(b=>Math.hypot(x-a,y-b)<23))||houses.some(b=>Math.hypot(x-clamp(x,b.x,b.x+b.w),y-clamp(y,b.y,b.y+b.h))<19))
 function move(dt){
  if(paused||(!box.hidden&&phase!==1)||phase===5)return
  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
@@ -99,7 +99,7 @@ function move(dt){
  }
  })
  for(let axis of ['x','y']){
- let q={...p};q[axis]+=speed*(axis==='x'?dx:dy);q.x=clamp(q.x,25,1775);q.y=clamp(q.y,phase===2?360:30,phase===2?850:1070)
+ let q={...p};q[axis]+=speed*(axis==='x'?dx:dy);q.x=clamp(q.x,phase===2?25:-18000,phase===2?1775:16000);q.y=clamp(q.y,phase===2?360:-10950,phase===2?850:12050)
  if(solid(q.x,q.y))continue
  if(phase!==2&&people.some(n=>{if(dist(q,n)>=38||dist(q,n)>=dist(p,n))return false
  let side=axis==='x'?'y':'x',v=n[side]+(n[side]>=p[side]?1:-1)*dt*55
