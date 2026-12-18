@@ -3,3 +3,11 @@
 .env.*
 node_modules/
 tools/.cache/
+
+# Local Blender installation, backups and runtime logs
+/tools/blender-*.*/
+/tools/blender.zip
+*.blend1
+__pycache__/
+*.pyc
+/tools/**/*.log

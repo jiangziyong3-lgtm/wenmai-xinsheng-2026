@@ -1,0 +1,16 @@
+{
+  "prompt": "Flat orthographic PBR fabric texture atlas, strict equal 2x2 square quadrants, edge to edge material filling each quadrant, no text, no objects, no borders, no perspective, no vignette. Top-left: charcoal slate-blue traditional Ming military quilted padded cotton cloth covered by hundreds of small dull brass studs in evenly spaced staggered horizontal diamond rows, weathering, dust, subtle worn stitching, thick heavy cloth. Top-right: square rows of authentic small hand-hammered dark forged iron scales with rounded lower edges, aged soot, dark patina and occasional rust, each scale overlapping the next in a lattice. Bottom-left: faded brownish rust-red heavy homespun linen weave, mottled uneven dusty pigment, natural wrinkle marks. Bottom-right: aged dark brown leather with worn creases, small scratches and fine grain, matte finish. Neutral even studio lighting. Every quadrant completely filled with the named material.",
+  "edit_reference": null,
+  "version": "Qwen-Image-2.1 local",
+  "seed": 14497,
+  "output": {
+    "filename": "materials_00001_.png",
+    "subfolder": "Qwen21",
+    "type": "output",
+    "metadata": {
+      "kind": "image",
+      "width": 512,
+      "height": 512
+    }
+  }
+}

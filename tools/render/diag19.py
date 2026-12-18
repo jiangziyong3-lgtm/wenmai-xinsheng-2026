@@ -1,0 +1,5 @@
+﻿import bpy, numpy as np
+bpy.ops.wm.open_mainfile(filepath=r'D:\03_工程项目\261218比赛\town\characters\ming_guard.blend');d=bpy.context.evaluated_depsgraph_get()
+for name in ['胸甲 · dark riveted vest','Body · human skin','旧铁钵盔 · hammered bowl','旧铁钵盔 · hammered bowl','衬甲 · quilted winter gambeson','绛红夹棉袄袖 -1','臃肿冬裤 1']:
+ o=bpy.data.objects[name];eo=o.evaluated_get(d);print('DIM',name[:25],list(eo.dimensions),'modifier',[(m.type,m.show_viewport) for m in o.modifiers])
+a=np.array([v.co[:] for v in bpy.data.objects['Body · human skin'].evaluated_get(d).data.vertices]);print('BOUND',a.min(0),a.max(0));print('VG',len(bpy.data.objects['Body · human skin'].vertex_groups));print('LOCAL_ARM',bpy.data.objects['RIG · Guard'].matrix_world[:]);print('UV_LAYER',bpy.data.objects['Body · human skin'].data.uv_layers.keys());print('MAT_CAM',[(m.name,list(m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value)) for m in bpy.data.materials][:6]);print('OBJ',[(o.name,tuple(round(v,3) for v in o.evaluated_get(d).dimensions)) for o in bpy.data.objects if o.type=='MESH' and 'Body' in o.name])

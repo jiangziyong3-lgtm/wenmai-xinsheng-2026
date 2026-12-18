@@ -1,0 +1,2 @@
+﻿import bpy
+bpy.ops.wm.open_mainfile(filepath=r'D:\03_工程项目\261218比赛\tools\render\pristine.blend');o=bpy.data.objects['Body · human skin'];print('UV0 samples',[tuple(round(x,3) for x in o.data.uv_layers[0].data[i].uv) for i in range(6)],'faces',len(o.data.polygons));print('ATTRS');print([(a.name,a.data_type) for a in o.data.attributes]);print('original base first faces',[l for l in open(r'D:\03_工程项目\261218比赛\tools\assets\base.obj',encoding='utf8') if l.startswith('f ')][:2]);
