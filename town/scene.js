@@ -113,6 +113,52 @@ part(cistern,0,66,0,9,84,9,0x664a32,round).rotation.x=Math.PI/2
 part(cistern,0,44,0,1,45,1,0x9d8157,round)
 for(let j=-5;j<=5;j++)part(cistern,0,66,j*1.3,10,1.1,10,0x94734b,round).rotation.x=Math.PI/2
 
+// Bucket hangs in world space so the handle follows the wrist without inheriting its twist.
+const bucket=group(battle,0,0,0),wrist=new T.Vector3()
+const tub=new T.Mesh(new T.CylinderGeometry(6.5,5,12,16),surface(1,1,.6,0x977352))
+tub.position.y=-13;bucket.add(tub)
+for(const y of [-9,-17])part(bucket,0,y,0,y===-9?13.2:11.5,1.2,y===-9?13.2:11.5,0x333330,round)
+part(bucket,0,-6.9,0,12,.4,12,0x759ba1,round)
+const handle=new T.Mesh(new T.TorusGeometry(6.4,.44,5,18,Math.PI),new T.MeshStandardMaterial({color:0x594738}))
+handle.position.y=-6.5;bucket.add(handle)
+const drops=new T.InstancedMesh(new T.SphereGeometry(1,5,4),new T.MeshBasicMaterial({color:0xc4e8ee,transparent:true,opacity:.8}),84)
+drops.frustumCulled=false;battle.add(drops)
+const drop=new T.Object3D(),source=new T.Vector3()
+let lastPour=0,splashTime=-1,landing=0
+const frost=bays.map(x=>{
+ const mat=new T.MeshStandardMaterial({color:0xbce1eb,roughness:.22,transparent:true,opacity:0,depthWrite:false})
+ const sheet=new T.Mesh(new T.PlaneGeometry(286,67),mat)
+ sheet.position.set(x,35,331);battle.add(sheet);return sheet
+})
+function drawDefense(){
+ const hand=cast[0].r.getObjectByName('RightHand')
+ if(hand)hand.getWorldPosition(wrist)
+ else wrist.set(p.x+15,39,p.y)
+ bucket.visible=!!water&&cast[0].r.visible
+ bucket.position.copy(wrist);bucket.rotation.y=gait.face
+ bucket.rotation.z=.12*Math.sin(t/battleRate*8)*Math.min(1,gait.actual/100)
+ if(lastPour!==pours){
+  lastPour=pours;splashTime=t;source.copy(wrist)
+  landing=bays.reduce((a,b)=>Math.abs(b-p.x)<Math.abs(a-p.x)?b:a)
+ }
+ const elapsed=(t-splashTime)/battleRate
+ drops.visible=splashTime>=0&&elapsed<.95
+ if(drops.visible){
+  for(let j=0;j<drops.count;j++){
+   const u=clamp((elapsed-j*.003)/.68,0,1),spread=Math.sin(j*83.71)
+   drop.position.set(source.x+(landing-source.x+spread*45)*u,source.y+(72-source.y)*u+Math.sin(u*Math.PI)*(32+12*Math.sin(j*7)),source.z+(308-source.z)*u)
+   drop.scale.setScalar(u===0||u===1?0:1.2+.6*spread);drop.updateMatrix();drops.setMatrixAt(j,drop.matrix)
+  }
+  drops.instanceMatrix.needsUpdate=true
+ }
+ frost.forEach((m,i)=>{
+  m.visible=ice[i]>t
+  if(!m.visible)return
+  const k=ease01(1+(t-frostAt[i])/(2*battleRate))
+  m.scale.y=.02+.98*k;m.position.y=68-33*m.scale.y
+  m.material.opacity=(.12+.36*k)*clamp((ice[i]-t)/battleRate,0,1)
+ })
+}
 const marker=label(battle,'敌梯',0,142,300,76)
 let yaw=Math.PI/2,pitch=-.095,drag=false
 let followDistance=166,zoomTarget=166
@@ -260,8 +306,10 @@ function draw(){
  if(hero.userData.fade)hero.userData.fade(opacity)
  hero.visible=hero.userData.fade?opacity>.005:separation>32
  if(fight){
- walls3.forEach((o,i)=>o.material.color.set(ice[i]>t?0xbdeaff:0x9e9e9e))
- marker.position.x=ladder.position.x=bays[attack()];ladder.rotation.z=hit?1.4:0;marker.visible=!hit
+ walls3.forEach((o,i)=>o.material.color.set(ice[i]>t?(frostAt[i]<=t?0xbdeaff:0x587783):0x9e9e9e))
+ marker.position.x=ladder.position.x=bays[attack()];const fall=ease01(-impactIn()/.8)
+ ladder.rotation.z=fall*1.45;ladder.position.y=-45*(1-ease01((t-1020)%waveDuration/battleRate/2))-45*fall
+ marker.visible=!hit;drawDefense()
  }
  cam.updateMatrixWorld()
  crowdView.setFromProjectionMatrix(viewProjection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
@@ -282,12 +330,30 @@ function draw(){
  let destination=fight?(water?{x:bays[attack()],y:390}:well):flag
  let angle=Math.atan2(destination.x-p.x,p.y-destination.y)-yaw
  let arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]
- paintText('hud','<small>居 庸 七 日　 /　 '+labels[phase]+'</small><br>'+(fight?(water?'送水至第 '+(attack()+1)+' 段':'井边汲水')+' '+arrow+'　护墙 '+saves:phase===1?'赤旗 '+arrow+'　'+(ready?'已报到':'集合'):money+' 文　相识 '+seen.size+' 人'))
+ paintText('hud','<small>居 庸 七 日　 /　 '+labels[phase]+'</small><br>'+(fight?(water?'送水至第 '+(attack()+1)+' 段':'井边汲水')+' '+arrow+'　护墙 '+saves+'<br><small>'+(hit?'敌梯已退':('第 '+(attack()+1)+' 段 · '+Math.ceil(impactIn())+' 秒后架梯'))+'</small>':phase===1?'赤旗 '+arrow+'　'+(ready?'已报到':'集合'):money+' 文　相识 '+seen.size+' 人'))
  const march=marchHint()
  paintText('hint',(march?march+'　·　':'')+(t<until?notice:fight?'E 汲水 / 泼水　·　提前两秒结冰':target?'E 交谈 · '+target.name:phase===1?'东街赤旗 · E 报到':'WASD 移动　M 地图　Shift 跑　E 互动　I 行囊'))
  paintText('clock',(demoPace?time(t/6)+' / 05:00':time(t)+' / 30:00　')+(paused?'继续':'暂停'))
 }
-if(location.search!=='?model')requestAnimationFrame(frame)
+if(location.search!=='?model'){
+ // The parent reveals the iframe after its curtain has faded. Start the clock there.
+ let started=false
+ function beginTown(){
+  if(started)return
+  started=true
+  window.removeEventListener('message',onShown)
+  last=performance.now()
+  requestAnimationFrame(frame)
+ }
+ function onShown(e){
+  if(e.source===parent&&e.origin===self.origin&&e.data?.type==='shown')beginTown()
+ }
+ if(parent===window)beginTown()
+ else{
+  window.addEventListener('message',onShown)
+  window.addEventListener('load',()=>setTimeout(beginTown,3500),{once:true})
+ }
+}
 if(location.search==='?model'){
  const stage=new T.Scene(),actor=cast[0],camera=new T.PerspectiveCamera(32,1,.1,800)
  stage.background=new T.Color(0x88817b);stage.add(actor.r,new T.HemisphereLight(0xfff9f4,0xc8c0bb,2.2))
