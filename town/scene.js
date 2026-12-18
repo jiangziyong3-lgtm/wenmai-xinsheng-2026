@@ -99,11 +99,33 @@ const marker=label(battle,'敌梯',0,142,300,76)
 let yaw=Math.PI/2,pitch=.17,drag=false
 c.onpointerdown=e=>{drag=true;c.setPointerCapture(e.pointerId)}
 c.onpointerup=c.onpointercancel=()=>drag=false
-c.onpointermove=e=>{if(drag&&!paused){yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,-.1,.85)}}
+c.onpointermove=e=>{if(drag&&!paused){yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,-.1,.85);camRig.lastDrag=performance.now()/1000}}
+// 镜头（照第三人称游戏的常见做法）：
+// 跟随——镜头绕的那个点用弹簧追主人公（略滞后、不抖），鼠标拖动转镜头照旧；走动时没在拖鼠标，镜头慢慢转回人物身后；
+//   被房子挡住立刻拉近、挡的东西过去再慢慢退回；镜头不低于地面。
+// 对话——focus（说话的人）一出现，约 0.6 秒平滑过渡到主人公肩后、对着说话人脸的过肩镜头；说完再平滑回到跟随。
+// 开场——valley.js 导出了 YONG_GATE 时，头 3 秒镜头在主人公背后低处往上看城楼，再平滑接到跟随。
+const camRig={x:p.x,y:0,z:p.y,vx:0,vy:0,vz:0,radius:102,talk:0,side:1,open:null,fov:58,clock:0,lastDrag:-9,scene:-1,intro:null,
+ F:{pos:new T.Vector3(),look:new T.Vector3()},D:{pos:new T.Vector3(),look:new T.Vector3()},O:{pos:new T.Vector3(),look:new T.Vector3()},q:new T.Quaternion(),q2:new T.Quaternion(),v:new T.Vector3()}
+const ease01=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+const inHouse=(x,z)=>houses.some(h=>x>h.x-18&&x<h.x+h.w+18&&z>h.y-27&&z<h.y+h.h+27)
+// 过肩镜头：站在主人公 side 一侧肩后，看说话人的脸，把说话人放在画面三分线上
+function talkShot(o,side,fight){
+ const n=focus,a=cast[people.indexOf(n)+1],g=fight?0:groundY(p.x,p.y),gn=fight?0:groundY(n.x,n.y)
+ let ux=n.x-p.x,uz=n.y-p.y,d=Math.hypot(ux,uz)||1;ux/=d;uz/=d
+ const rx=-uz,rz=ux,back=24+d*.08,wide=14+d*.04
+ let x=p.x-ux*back+rx*side*wide,z=p.y-uz*back+rz*side*wide
+ const y=g+cast[0].faceHeight+4,fx=n.x,fy=gn+a.faceHeight-1,fz=n.y
+ const look=Math.atan2(fx-x,fz-z)+side*.2
+ const far=Math.hypot(fx-x,fz-z)
+ o.pos.set(x,y,z);o.look.set(x+Math.sin(look)*far,fy,z+Math.cos(look)*far)
+}
 function draw(){
  if(c.width!==innerWidth||c.height!==innerHeight){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
  wind();sun.target.position.set(p.x,groundY(p.x,p.y),p.y);sun.position.set(p.x-450,groundY(p.x,p.y)+710,p.y-530)
  let fight=phase===2;street.visible=!fight;battle.visible=fight;target=null
+ const clock=performance.now()/1000;camRig.dt=camRig.clock?Math.min(.1,Math.max(0,clock-camRig.clock)):0;camRig.clock=clock
+ if(camRig.scene!==phase){camRig.scene=phase;camRig.x=p.x;camRig.z=p.y;camRig.y=fight?0:groundY(p.x,p.y);camRig.vx=camRig.vy=camRig.vz=0;camRig.talk=0;gait.face=Math.PI-yaw;gait.speed=gait.actual=0}
  if(!fight)for(let n of people)if(dist(n,p)<100&&(!target||dist(n,p)<dist(target,p)))target=n
  cast.forEach(({r,n,limbs,tag},i)=>{
  r.visible=i===0||(!fight&&dist(n,p)<710)
@@ -112,28 +134,78 @@ function draw(){
  r.visible=true;r.position.set(bays[j]+50,0,379);r.rotation.y=Math.PI+.18*Math.sin(t+i);cast[i].pose(t,0);if(tag)tag.visible=false;return
  }
  if(!r.visible)return
- let dx=n.x-r.position.x,dz=n.y-r.position.z,d=Math.hypot(dx,dz)
- if(d>.01){r.rotation.y=Math.atan2(dx,dz);cast[i].step+=d*.095}
- else if(i&&dist(n,p)<140)r.rotation.y=Math.atan2(p.x-n.x,p.y-n.y)
- else if(i)r.rotation.y=n.y>580?Math.PI:0
- else r.rotation.y=Math.PI-yaw
+ let dx=n.x-r.position.x,dz=n.y-r.position.z,d=Math.hypot(dx,dz),jump=d>200
+ if(!i){
+ // 主人公：朝向用 move() 算好的 gait.face；步子大小跟实际速度走（走到跑步幅加大），
+ // 相位按走过的路程推进、和步幅对上，脚不打滑；相位往回走，膝盖才在腿往前摆的时候弯（不拖脚）
+ r.rotation.y=gait.face
+ const v=gait.actual,amp=v<138?1.15*v/138:1.15+.4*Math.min(1,(v-138)/97)
+ if(!jump)cast[0].step-=d*Math.PI/(2*29.9*Math.sin(.52*Math.max(amp,.4)))
  r.position.set(n.x,fight?0:groundY(n.x,n.y),n.y)
- cast[i].pose(cast[i].step,d>.01?1:0)
+ cast[0].pose(cast[0].step,amp)
+ }else{
+ // 别的人：转身按角度差平滑转过去，不一下扭过去；起步停步时步子大小也渐变
+ let face=r.rotation.y
+ if(d>.01&&!jump){face=Math.atan2(dx,dz);cast[i].step+=d*.095}
+ else if(dist(n,p)<140)face=Math.atan2(p.x-n.x,p.y-n.y)
+ else face=n.y>580?Math.PI:0
+ r.rotation.y=jump?face:r.rotation.y+angleGap(face,r.rotation.y)*(1-Math.exp(-9*camRig.dt))
+ cast[i].amp=(cast[i].amp||0)+((d>.01&&!jump?1:0)-(cast[i].amp||0))*(1-Math.exp(-8*camRig.dt))
+ r.position.set(n.x,fight?0:groundY(n.x,n.y),n.y)
+ cast[i].pose(cast[i].step,cast[i].amp)
+ }
  if(tag)tag.visible=false
  })
+ const R=camRig,dt=R.dt,talkNow=!!(focus&&!box.hidden&&!fight&&people.includes(focus))
+ // 开场：有城楼位置就先让主人公面朝城楼
+ const G=window.YONG_GATE
+ if(R.intro===null){R.intro=G&&!fight?0:99;if(R.intro===0){gait.face=Math.atan2(G.x-p.x,G.z-p.y);yaw=Math.PI-gait.face}}
+ if(R.intro<99&&!paused){R.intro+=dt;if(R.intro<3&&gait.speed>15)R.intro=3}
+ // 跟随点：弹簧追主人公；瞬移（换场、被拉去井边）直接跟上
+ const ground=fight?0:groundY(p.x,p.y)
+ if(Math.hypot(p.x-R.x,p.y-R.z)>220){R.x=p.x;R.z=p.y;R.y=ground;R.vx=R.vy=R.vz=0}
+ R.x=spring(R.x,p.x,R,'vx',.11,dt);R.z=spring(R.z,p.y,R,'vz',.11,dt);R.y=spring(R.y,ground,R,'vy',.18,dt)
+ // 走动时慢慢转回人物身后：横着走转得最快，朝镜头走不转
+ if(!talkNow&&!drag&&clock-R.lastDrag>1&&R.intro>=3&&gait.actual>20)yaw+=Math.sin(angleGap(Math.PI-gait.face,yaw))*.6*Math.min(1.7,gait.actual/138)*dt
  let sx=Math.sin(yaw),sz=-Math.cos(yaw),radius=102
  for(let i=8;i<=102;i+=4){
- let x=p.x-sx*i,z=p.y-sz*i
- if((!fight&&houses.some(h=>x>h.x-18&&x<h.x+h.w+18&&z>h.y-27&&z<h.y+h.h+27))){radius=Math.max(8,i-6);break}
+ let x=R.x-sx*i,z=R.z-sz*i
+ if(!fight&&inHouse(x,z)){radius=Math.max(8,i-6);break}
  }
- const elevation=fight?0:groundY(p.x,p.y);cam.position.set(p.x-sx*radius,elevation+53+radius*Math.tan(pitch),p.y-sz*radius)
- cam.lookAt(p.x+sx*54,elevation+51-54*Math.tan(pitch),p.y+sz*54)
- cast[0].r.visible=radius>30
+ R.radius=radius<R.radius?radius:R.radius+(radius-R.radius)*(1-Math.exp(-2.5*dt));radius=R.radius
+ const F=R.F;F.pos.set(R.x-sx*radius,R.y+53+radius*Math.tan(pitch),R.z-sz*radius)
+ if(!fight)F.pos.y=Math.max(F.pos.y,groundY(F.pos.x,F.pos.z)+10)
+ F.look.set(R.x+sx*54,R.y+51-54*Math.tan(pitch),R.z+sz*54)
+ // 对话：约 0.6 秒过渡到过肩镜头（站在离当前镜头近的那一侧肩后，房子挡住就换一侧），说完再回来
+ if(talkNow){
+ if(R.open!==focus){R.open=focus;const ux=focus.x-p.x,uz=focus.y-p.y;R.side=(cam.position.x-p.x)*-uz+(cam.position.z-p.y)*ux>=0?1:-1
+ talkShot(R.D,R.side,fight);if(inHouse(R.D.pos.x,R.D.pos.z))R.side=-R.side}
+ talkShot(R.D,R.side,fight)
+ }else R.open=null
+ R.talk=clamp(R.talk+(talkNow?dt:-dt)/.6,0,1)
+ // 开场机位：主人公背后偏一侧、低处往上看，人物背影在左下，城楼在前面
+ let intro=0
+ if(R.intro<4.3&&G){
+ const ux0=G.x-p.x,uz0=G.z-p.y,gd=Math.hypot(ux0,uz0)||1,ux=ux0/gd,uz=uz0/gd,k=ease01(R.intro/3),back=78-16*k
+ const ox=p.x-ux*back-uz*20,oz=p.y-uz*back+ux*20,oy=ground+8+6*k
+ const top=(fight?0:groundY(G.x,G.z))+(G.height||300),up=Math.atan2(top-oy,gd+back),head=Math.atan2(ground+64-oy,back)
+ const tilt=clamp((Math.min(up,.6)+head)/2,.12,.55),ahead=Math.atan2(G.x-ox,G.z-oz)
+ R.O.pos.set(ox,oy,oz);R.O.look.set(ox+Math.sin(ahead)*100,oy+Math.tan(tilt)*100,oz+Math.cos(ahead)*100)
+ intro=R.intro<3?1:1-ease01((R.intro-3)/1.3)
+ }
+ // 三个机位按权重混：位置线性插值，朝向球面插值，视角跟着变
+ const w=ease01(R.talk),base=intro>0?R.O:F
+ cam.position.copy(base.pos);cam.lookAt(base.look);R.q.copy(cam.quaternion)
+ if(intro>0&&intro<1){cam.position.copy(F.pos);cam.lookAt(F.look);R.q.slerp(cam.quaternion,1-intro);R.v.lerpVectors(F.pos,R.O.pos,intro)}else R.v.copy(base.pos)
+ if(w>0){cam.position.copy(R.D.pos);cam.lookAt(R.D.look);R.q2.copy(cam.quaternion);R.q.slerp(R.q2,w);R.v.lerp(R.D.pos,w)}
+ cam.position.copy(R.v);cam.quaternion.copy(R.q)
+ const fov=58-16*w-6*intro;if(Math.abs(cam.fov-fov)>.01){cam.fov=fov;cam.updateProjectionMatrix()}
+ cast[0].r.visible=Math.hypot(cam.position.x-p.x,cam.position.z-p.y)>16||cam.position.y>ground+80
  if(fight){
  walls3.forEach((o,i)=>o.material.color.set(ice[i]>t?0xbdeaff:0x9e9e9e))
  marker.position.x=ladder.position.x=bays[attack()];ladder.rotation.z=hit?1.4:0;marker.visible=!hit
  }
- $("hint").hidden=!box.hidden;if(focus&&!box.hidden&&!fight){const o=cast[people.indexOf(focus)+1].r,ang=o.rotation.y+.19,h=cast[people.indexOf(focus)+1].faceHeight;cam.position.set(focus.x+Math.sin(ang)*27,h+2,focus.y+Math.cos(ang)*27);cam.lookAt(focus.x,h-1,focus.y);cast[0].r.visible=false;if(cast[people.indexOf(focus)+1].tag)cast[people.indexOf(focus)+1].tag.visible=false}renderer.render(scene,cam)
+ $("hint").hidden=!box.hidden;renderer.render(scene,cam)
  let destination=fight?(water?{x:bays[attack()],y:390}:well):flag
  let angle=Math.atan2(destination.x-p.x,p.y-destination.y)-yaw
  let arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/Math.PI)%8+8)%8]

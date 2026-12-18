@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id), c=$('view'),box=$('box')
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-const names=['军需铺','面摊','马厩','北城门','营房','铁铺','药铺','校场']
+const names=['军需铺','面摊','马厩','杂货铺','营房','铁铺','药铺','校场'] // 原来这间叫北城门的小房子改了名：真的南关、北关在 valley.js 里按 1:1 搭
 const houses=names.map((name,i)=>({name,x:75+i%4*425,y:i<4?125:730,w:290,h:200}))
 const people=[
 ['军需官','出门随身带个水囊。军中水桶到了城头再领。','账本合上了。你那只桶我替你收了。'],
@@ -20,16 +20,16 @@ const p={x:900,y:580},keys=new Set(),seen=new Set(),jobs=new Set(),flag={x:1510,
 let t=0,phase=0,paused=false,money=30,food=0,focus=null,target=null,notice='',until=0,ready=false,water=0,pours=0,saves=0,wave=-1,hit=false
 const labels=['关城闲行','赤旗集合','城头守御','战后回访','归营记事','七日之后'],limits=[900,1020,1440,1620,1800]
 const time=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')
-function say(s){notice=s;until=t+5}
+function say(s){meet.told=s;meet.toldEnd=t+5}   // 底部那句话由下面的 encounter() 每帧拼好，再交给 scene.js 显示
 function closeBox(){box.hidden=true;focus=null}
 function panel(title,line,actions=[]){
  box.hidden=false;box.innerHTML='<b>'+title+'</b><br>'+line+'<br>'
  for(const [label,fn] of [...actions,...(phase===5?[]:[['离开',closeBox]])]){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{closeBox();fn()};box.append(b)}
 }
 function request(n){
- focus=n;seen.add(n.name)
+ focus=n;seen.add(n.name);meet.calm.add(n);meet.talk={n,d0:dist(p,n)}
  let a=[],line=phase>=3?n.end:n.day
- const act=(title,fn)=>a.push([title,fn])
+ const act=(title,fn)=>a.push([title,()=>{fn();if(!box.hidden&&!focus)focus=n}])   // 接着往下说（再聊一句等）时，镜头仍对着这个人
  const buy=(title,cost,fn)=>act(title,()=>{if(money<cost)return say('铜钱不够');money-=cost;fn()})
  if(phase===1){line='快！东边赤旗下集合！';if(n===people[3]||dist(p,flag)<100)act('报到',register)}
  else if(phase===0){
@@ -66,6 +66,62 @@ function interact(){
  if(phase===1&&dist(p,flag)<100&&!target)return register()
  if(target)request(target)
 }
+// ---- 走到跟前、走到地点就自动触发（12-18 晚改：不再靠按 E 交谈；E 留着当备用）----
+// 人：主人公朝某人走过去，在 R_TALK 以内慢下来或停下（没按着方向键），就自动 request(这个人)。
+//     一路走过、跑过不停下，不触发；人在身后也不算。说过话的人记进 meet.calm，主人公走出 R_AWAY 才会再触发。
+//     对话框开着时再按方向键，或主人公离他超出 R_LEAVE，对话框就收起。只在闲行、战后（phase 0、3、4）自动搭话。
+// 地点：addScene({ x, y, r, once, when, onEnter })：主人公进到 (x, y) 半径 r 以内（给了 when 的还要 when() 为真）
+//     就调 onEnter；once 为真只触发一次。已挂两处：赤旗（集合时走到就报到）、井边（头一回来时提示怎么汲水）。
+// 底部提示：只放 say() 的话和头一回用得上的操作提示（几秒就收）。scene.js 照旧显示 notice；
+//     这里每帧把要显示的那句写进 notice，until 一直留在后头，所以它原来那几句“按 E”不会再出来。
+// 汲水、泼水还是玩家亲手做：按 E，或在画面上单击一下（拖动转镜头不算）。
+const R_TALK=80,R_LEAVE=120,R_AWAY=150,SLOW=45,walkKeys=['w','a','s','d','arrowup','arrowdown']
+const meet={calm:new Set(),scenes:[],taught:new Set(),told:'',toldEnd:0,tip:{name:'走',text:'WASD 移动　Shift 跑　M 地图　I 行囊',left:3},
+ talk:null,was:{x:p.x,y:p.y},v:0,hx:1,hy:0,idle:9,still:0,press:null}
+until=Infinity
+function addScene(s){const o=Object.assign({r:100,once:false},s,{inside:false,done:false});meet.scenes.push(o);return o}
+function actionHere(){   // 守城时脚下能做什么：'汲水'、'泼水'，或 ''
+ if(phase!==2)return ''
+ if(!water&&dist(p,well)<100)return '汲水'
+ return water&&bays.some(x=>Math.abs(x-p.x)<140&&p.y<500)?'泼水':''
+}
+function teachOnce(name,text,sec){if(!meet.taught.has(name)){meet.taught.add(name);meet.tip={name,text,left:sec}}}
+addScene({x:flag.x,y:flag.y,r:100,once:true,when:()=>phase===1&&!ready&&t>=limits[0]+3,onEnter:()=>{register();if(!focus)closeBox()}})
+addScene({x:well.x,y:well.y,r:100,once:true,when:()=>phase===2&&!water,onEnter:()=>teachOnce('汲水','汲水：按 E，或单击画面',4)})
+// 以后的情景照这样挂（“守关门”“巡关塞口”的内容还没定，先不写）：
+// addScene({ x: 900, y: 300, r: 120, once: true, when: () => phase === 0, onEnter: () => panel('标题', '这一段的话', [['按钮', () => {}]]) })
+function encounter(dt){   // advance() 每帧最后调一次
+ if(phase===5)return
+ const m=meet,dx=p.x-m.was.x,dy=p.y-m.was.y,step=Math.hypot(dx,dy),walking=walkKeys.some(k=>keys.has(k))
+ m.was={x:p.x,y:p.y}
+ if(step>40){m.v=0;m.idle=9}   // 瞬移（换场、自测摆位）不算走路
+ else{m.v+=((dt>0?step/dt:0)-m.v)*Math.min(1,dt*12);if(step>.2){m.hx=dx/step;m.hy=dy/step}m.idle=m.v>15?0:m.idle+dt}
+ m.still=m.v<SLOW&&!walking?m.still+dt:0
+ for(const s of m.scenes){
+  if(s.once&&s.done)continue
+  const inside=(!s.when||s.when())&&Math.hypot(p.x-s.x,p.y-s.y)<s.r
+  if(inside&&!s.inside){s.done=true;try{s.onEnter(s)}catch(e){console.error(e)}}
+  s.inside=inside
+ }
+ for(const n of m.calm)if(dist(p,n)>R_AWAY)m.calm.delete(n)
+ if(!box.hidden){if(focus&&m.talk&&m.talk.n===focus&&dist(p,focus)>Math.max(R_LEAVE,m.talk.d0+30))closeBox()}
+ else if((phase===0||phase>=3)&&m.still>.12&&m.idle<1.5){
+  let best=null,bd=R_TALK
+  for(const n of people){const d=dist(p,n);if(d<bd&&!m.calm.has(n)&&(d<1||((n.x-p.x)*m.hx+(n.y-p.y)*m.hy)/d>-.2)){best=n;bd=d}}
+  if(best)request(best)
+ }
+ if(actionHere()==='泼水')teachOnce('泼水','泼水：按 E，或单击画面　·　提前两秒结冰',5)
+ let tip=''
+ if(m.tip){
+  const live=m.tip.name==='走'?phase===0:actionHere()===m.tip.name
+  if(live){tip=m.tip.text;if(m.tip.name!=='走'||m.v>15)m.tip.left-=dt}
+  if(!live||m.tip.left<=0)m.tip=null
+ }
+ notice=[t<m.toldEnd?m.told:'',tip].filter(Boolean).join('　·　');until=Infinity
+ $('hint').style.display=notice?'':'none'
+}
+c.addEventListener('pointerdown',e=>meet.press={x:e.clientX,y:e.clientY})
+c.addEventListener('click',e=>{const q=meet.press;if(q&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<6&&actionHere())interact()})
 function advance(dt){
  if(paused||document.hidden||phase===5)return
  t=Math.min(1800,t+dt)
@@ -82,14 +138,37 @@ function advance(dt){
  }}
  if(phase===2){let w=Math.floor((t-1020)/20);if(w!==wave){wave=w;hit=false}
  if(!hit&&(t-1020)%20>=17){hit=true;if(ice[attack()]>t&&ice[attack()]<=t+26){saves++;say('冰面已成，云梯滑落！')}else say('同袍赶来帮你推下云梯')}}
+ encounter(dt)
 }
 function attack(){return (wave*3+2+Math.floor(wave/5))%5}
 const solid=(x,y)=>phase!==2&&(valleySolid(x,y)||(Math.abs(x-1120)<54&&Math.abs(y-420)<36)||(Math.abs(x-470)<54&&Math.abs(y-650)<36)||[405,1270,1720].some(a=>[289,800].some(b=>Math.hypot(x-a,y-b)<23))||houses.some(b=>Math.hypot(x-clamp(x,b.x,b.x+b.w),y-clamp(y,b.y,b.y+b.h))<19))
+// 走路手感（照第三人称游戏的常见做法）：按键只定“想往哪走、想走多快”；实际速度用临界阻尼弹簧追过去
+// （起步有加速、停步有减速、走跑切换平滑），身体按有上限的转速转向移动方向，转身角度大时先放慢；
+// 人沿身体朝向走，所以脚下不会横着滑。对话时停下、转身面向说话的人。
+// gait 给 scene.js 用：face 身体朝向（就是 rotation.y），speed 想要的速度，actual 实际走出来的速度（每秒）。
+const gait={face:Math.PI/2,speed:0,rate:0,actual:0}
+const angleGap=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b))
+// 临界阻尼弹簧（同 Unity 的 SmoothDamp）：cur 追 target，o[k] 存追的速度，time 越大越慢
+function spring(cur,target,o,k,time,dt){
+ if(dt<=0)return cur
+ const w=2/time,x=w*dt,e=1/(1+x+.48*x*x+.235*x*x*x),gap=cur-target,tmp=(o[k]+w*gap)*dt
+ o[k]=(o[k]-w*tmp)*e;let out=target+(gap+tmp)*e
+ if((target-cur>0)===(out>target)){out=target;o[k]=0}
+ return out
+}
 function move(dt){
- if(paused||(!box.hidden&&phase!==1)||phase===5)return
+ if(paused||phase===5)return
+ const talking=!box.hidden&&phase!==1
  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
- let dx=Number(keys.has('d'))-Number(keys.has('a')),dy=held('s','arrowdown')-held('w','arrowup'),speed=dt*(keys.has('shift')?235:138)/(Math.hypot(dx,dy)||1)
- if(!box.hidden){dx=0;dy=0}else{yaw+=(held('arrowright','l')-held('arrowleft','j'))*dt*2;[dx,dy]=[dx*Math.cos(yaw)-dy*Math.sin(yaw),dx*Math.sin(yaw)+dy*Math.cos(yaw)]}if(phase!==2)people.forEach((n,i)=>{if(n===focus)return;
+ let dx=Number(keys.has('d'))-Number(keys.has('a')),dy=held('s','arrowdown')-held('w','arrowup')
+ if(!box.hidden){dx=0;dy=0}else{yaw+=(held('arrowright','l')-held('arrowleft','j'))*dt*2;[dx,dy]=[dx*Math.cos(yaw)-dy*Math.sin(yaw),dx*Math.sin(yaw)+dy*Math.cos(yaw)]}
+ const want=Math.hypot(dx,dy)>.01,aim=want?Math.atan2(dx,dy):talking&&focus?Math.atan2(focus.x-p.x,focus.y-p.y):gait.face
+ const turn=angleGap(aim,gait.face)
+ gait.face=angleGap(gait.face+Math.sign(turn)*Math.min(Math.abs(turn)*(1-Math.exp(-11*dt)),13*dt),0)
+ const top=want?(keys.has('shift')?235:138)*Math.max(0,.5+.5*Math.cos(turn)):0
+ gait.speed=spring(gait.speed,top,gait,'rate',top>gait.speed?(gait.speed>125?.24:.16):.12,dt)
+ const speed=gait.speed*dt,from={x:p.x,y:p.y};dx=Math.sin(gait.face);dy=Math.cos(gait.face)
+ if(!talking&&phase!==2)people.forEach((n,i)=>{if(n===focus)return;
  if(phase===1&&[3,7,9,11].includes(i)){let tx=1220+[3,7,9,11].indexOf(i)*72,ty=470
  let a=Math.atan2(ty-n.y,tx-n.x);if(Math.hypot(tx-n.x,ty-n.y)>5){n.x+=Math.cos(a)*dt*115;n.y+=Math.sin(a)*dt*115}}
  else if([8,9,11,18].includes(i)&&dist(n,p)>50){
@@ -99,7 +178,7 @@ function move(dt){
  }
  })
  for(let axis of ['x','y']){
- let q={...p};q[axis]+=speed*(axis==='x'?dx:dy);q.x=clamp(q.x,phase===2?25:-18000,phase===2?1775:16000);q.y=clamp(q.y,phase===2?360:-10950,phase===2?850:12050)
+ let q={...p};q[axis]+=speed*(axis==='x'?dx:dy);q.x=clamp(q.x,phase===2?25:-18000,phase===2?1775:16000);q.y=clamp(q.y,phase===2?360:-14500,phase===2?850:15500)
  if(solid(q.x,q.y))continue
  if(phase!==2&&people.some(n=>{if(dist(q,n)>=38||dist(q,n)>=dist(p,n))return false
  let side=axis==='x'?'y':'x',v=n[side]+(n[side]>=p[side]?1:-1)*dt*55
@@ -107,8 +186,9 @@ function move(dt){
  return true}))continue
  Object.assign(p,q)
  }
+ if(dt>0)gait.actual+=(Math.min(400,Math.hypot(p.x-from.x,p.y-from.y)/dt)-gait.actual)*(1-Math.exp(-18*dt))
 }
-onkeydown=e=>{let key=e.key.toLowerCase();keys.add(key);if(e.repeat)return;if(key==='e')interact();if(key==='i'&&!paused&&phase!==2&&phase!==5){if(!box.hidden)closeBox();else panel('行囊与见闻',[...jobs].filter(j=>!(['旧桶','修桶'].includes(j)&&jobs.has('还桶'))).join(' · ')||'尚无记录。')}if(key==='escape'){if(phase!==5){if(!box.hidden)closeBox();else paused=!paused}}}
+onkeydown=e=>{let key=e.key.toLowerCase();keys.add(key);if(e.repeat)return;if(key==='e')interact();if(walkKeys.includes(key)&&!box.hidden&&phase!==5&&!paused)closeBox();if(key==='i'&&!paused&&phase!==2&&phase!==5){if(!box.hidden)closeBox();else panel('行囊与见闻',[...jobs].filter(j=>!(['旧桶','修桶'].includes(j)&&jobs.has('还桶'))).join(' · ')||'尚无记录。')}if(key==='escape'){if(phase!==5){if(!box.hidden)closeBox();else paused=!paused}}}
 onkeyup=e=>keys.delete(e.key.toLowerCase())
 onblur=()=>keys.clear()
 let last=performance.now()
