@@ -31,7 +31,7 @@ function request(n){
  let a=[],line=phase>=3?n.end:n.day
  const act=(title,fn)=>a.push([title,fn])
  const buy=(title,cost,fn)=>act(title,()=>{if(money<cost)return say('铜钱不够');money-=cost;fn()})
- if(phase===1){line='快！东边赤旗下集合！';if(n===people[3])act('报到',register)}
+ if(phase===1){line='快！东边赤旗下集合！';if(n===people[3]||dist(p,flag)<100)act('报到',register)}
  else if(phase===0){
  if(n===people[1])buy('吃汤面 · 3 文',3,()=>{food++;say('热汤下肚，阿婆又添了半勺。')})
  if(n===people[0]){
@@ -45,10 +45,10 @@ function request(n){
  if(n===people[6]&&jobs.has('药')&&!jobs.has('药达'))act('交药包',()=>{jobs.add('药达');money+=6;say('收到脚钱 6 文')})
  }else if(phase>=3){
  if(n===people[1]&&food)line='你那碗面凉了。这碗是新下的，不收钱。'
- if(n===people[6])act('领伤药',()=>{jobs.add('伤药');say('送往西南营房')})
- if(n===people[4]&&jobs.has('伤药'))act('敷药',()=>{jobs.add('救治');say('老卒握了握你的手。')})
+ if(n===people[6]&&!jobs.has('伤药'))act('领伤药',()=>{jobs.add('伤药');say('送往西南营房')})
+ if(n===people[4]&&jobs.has('伤药')&&!jobs.has('救治'))act('敷药',()=>{jobs.add('救治');say('老卒握了握你的手。')})
  }
- act('再聊一句',()=>panel(n.name,phase===1?'旗就在东边！':phase>=3?'等春天来了，山道上的冰也该化了。':people[(people.indexOf(n)+1)%8].name+'就在附近，也去打声招呼吧。'))
+ options(n,act,buy);act('再聊一句',()=>panel(n.name,phase===1?'旗就在东边！':phase>=3?'等春天来了，山道上的冰也该化了。':replies[people.indexOf(n)]))
  panel(n.name,line,a)
 }
 function register(){ready=true;say('已报到，跟随队伍等候出战。')}
@@ -63,7 +63,7 @@ function interact(){
  if(!water)return say('先去南侧水井汲水')
  water=0;pours++;ice[i]=t+28;say('水正沿墙面冻结');return
  }
- if(phase===1&&dist(p,flag)<100)return register()
+ if(phase===1&&dist(p,flag)<100&&!target)return register()
  if(target)request(target)
 }
 function advance(dt){
@@ -74,7 +74,7 @@ function advance(dt){
  if(phase===1)panel('军令 · 全城集合','各队听令，速往东街赤旗下集合！两分钟后开战。')
  if(phase===2){Object.assign(p,well);say(ready?'随队抵达城头':'传令兵带你赶上了队伍')}
  if(phase===3){Object.assign(p,{x:900,y:580});say('第七日 · 敌退。回街上看看故人吧。')}
- if(phase===4)say('去找队正报平安，或继续回访街坊。')
+ if(phase===4)say('去找小旗报平安，或继续回访街坊。')
  if(phase===5){
  const summary={contacts:seen.size,pours,saves}
  panel('七日之后 · 居庸关','《明史·罗通传》记载罗通汲水灌城，敌军七日后退走。<br>本局演绎 · 相识 '+seen.size+' 人，送水 '+pours+' 次，护墙 '+saves+' 次。'+(jobs.has('救治')?'老卒的伤口已包扎。':''),[['重游',()=>location.reload()]])
@@ -89,7 +89,7 @@ function move(dt){
  if(paused||(!box.hidden&&phase!==1)||phase===5)return
  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
  let dx=held('d','arrowright')-held('a','arrowleft'),dy=held('s','arrowdown')-held('w','arrowup'),speed=dt*(keys.has('shift')?330:215)/(Math.hypot(dx,dy)||1)
- if(!box.hidden){dx=0;dy=0}if(phase!==2)people.forEach((n,i)=>{
+ if(!box.hidden){dx=0;dy=0}if(phase!==2)people.forEach((n,i)=>{if(n===focus)return;
  if(phase===1&&[3,7,9,11].includes(i)){let tx=1220+[3,7,9,11].indexOf(i)*72,ty=470
  let a=Math.atan2(ty-n.y,tx-n.x);if(Math.hypot(tx-n.x,ty-n.y)>5){n.x+=Math.cos(a)*dt*115;n.y+=Math.sin(a)*dt*115}}
  else if(i===9)n.x=900+560*Math.sin(t*.18)
@@ -110,9 +110,9 @@ function text(s,x,y,size=18,col='#fff0c9'){g.textAlign='center';g.font='bold '+s
 function person(n,i){
  let {x,y}=n
  dot(x,y,18,'#14282944');rect(x-12,y-15,9,17,'#29383a');rect(x+3,y-15,9,17,'#29383a')
- dot(x,y-25,17,i<0?'#ac3826':['#487378','#b37534','#53604a'][i%3]);rect(x-15,y-21,30,4,'#e4bd74')
- dot(x,y-43,12,'#e0af79');dot(x,y-50,11,'#223338');rect(x-14,y-51,28,5,'#364850')
- if(n===target||i<0||dist(n,p)<195)text(i<0?'你':n.name,x,y-72,17,n===target?'#ffdf74':'#fff1c7')
+ dot(x,y-25,17,i<0?'#ac3826':['#487378','#b37534','#53604a','#435876','#8c5349','#74556b'][i%6]);rect(x-15,y-21,30,4,'#e4bd74')
+ dot(x,y-43,12,'#e0af79');dot(x,y-50,11,[1,4,13].includes(i)?'#c5c4b8':'#223338');if([1,13,16].includes(i))dot(x-7,y-61,6,i===16?'#2c2d32':'#d6cfba');if([3,7,9,11,17,18].includes(i))rect(x-2,y-67,5,11,'#963625');rect(x-14,y-51,28,5,'#364850')
+ if(i===13){rect(x+16,y-27,4,29,'#583719');rect(x+10,y-30,12,5,'#583719')}if(i===5){rect(x+17,y-34,4,26,'#644124');rect(x+11,y-37,17,9,'#424a4b')}if(n===target||i<0||dist(n,p)<195)text(i<0?'你':n.name,x,y-72,17,n===target?'#ffdf74':'#fff1c7')
 }
 function draw(){
  if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight}g.resetTransform();g.clearRect(0,0,c.width,c.height);let W=c.width,H=c.height,k=Math.max(W/1800,H/1100,Math.min(W/1050,H/650))
@@ -145,11 +145,11 @@ function draw(){
  }
  person(p,-1)
  $('hud').innerHTML='<small>居 庸 七 日　 /　 '+labels[phase]+'</small><br>'+ (phase===2?'水桶 '+(water?'满':'空')+'　护墙 '+saves:money+' 文　相识 '+seen.size+' 人　'+(jobs.has('囊')?'水囊':''))
- $('hint').textContent=t<until?notice:phase===2?'E 井边汲水 / 墙边泼水 · 提前两秒结冰':phase===1?'前往东街赤旗 · E 报到':target?'E 交谈 · '+target.name:'WASD 移动　Shift 跑步　E 互动　Esc 暂停'
+ $('hint').textContent=t<until?notice:phase===2?'E 井边汲水 / 墙边泼水 · 提前两秒结冰':phase===1?'前往东街赤旗 · E 报到':target?'E 交谈 · '+target.name:'WASD 移动　Shift 跑步　E 互动　I 行囊　Esc 暂停'
  $('clock').textContent=time(t)+' / 30:00　'+(paused?'继续':'暂停')
 }
 $('clock').onclick=()=>paused=!paused
-onkeydown=e=>{let key=e.key.toLowerCase();keys.add(key);if(e.repeat)return;if(key==='e')interact();if(key==='escape'){if(phase!==5){if(!box.hidden)closeBox();else paused=!paused}}}
+onkeydown=e=>{let key=e.key.toLowerCase();keys.add(key);if(e.repeat)return;if(key==='e')interact();if(key==='i'&&!paused&&phase!==2&&phase!==5){if(!box.hidden)closeBox();else panel('行囊与见闻',[...jobs].filter(j=>!(['旧桶','修桶'].includes(j)&&jobs.has('还桶'))).join(' · ')||'尚无记录。')}if(key==='escape'){if(phase!==5){if(!box.hidden)closeBox();else paused=!paused}}}
 onkeyup=e=>keys.delete(e.key.toLowerCase())
 onblur=()=>keys.clear()
 let last=performance.now()

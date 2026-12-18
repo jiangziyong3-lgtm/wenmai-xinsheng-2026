@@ -23,6 +23,20 @@ with sync_playwright() as pw:
  assert ev("phase===3&&box.innerText.includes('新下')")
  ev('advance(1620-t)');assert ev('phase===4')
  ev('advance(1800-t)');assert ev('phase===5&&t===1800')
+ page.reload()
+ page.wait_for_timeout(250)
+ ev("paused=true")
+ for i in range(20):
+  assert ev("""i=>{let n=people[i];return [[0,44],[0,-44],[44,0],[-44,0]].some(([dx,dy])=>{
+  p.x=n.x+dx;p.y=n.y+dy;if(solid(p.x,p.y)||people.some(o=>dist(o,p)<38))return false;
+  draw();if(target!==n)return false;paused=false;interact();paused=true;let ok=box.innerText.includes(n.name);closeBox();return ok})}""",i),i
+ for i,choice in [(13,'接过松箍'),(5,'帮老妇'),(13,'交还木桶'),(12,'买一束箭'),(12,'回售箭束')]:
+  ev(f'request(people[{i}])')
+  page.get_by_role('button',name=choice).click()
+ assert ev("jobs.has('还桶')&&money===27&&!jobs.has('箭束')&&seen.size===20")
+ ev("paused=false;advance(1440);request(people[13])")
+ page.get_by_text('问起那只桶').click()
+ assert ev("box.innerText.includes('热汤')")
  assert not errors,errors
  print('PASS',ev('box.innerText'))
  b.close()
