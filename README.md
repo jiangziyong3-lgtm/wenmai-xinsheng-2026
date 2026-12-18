@@ -1,4 +1,5 @@
-# 文脉新生｜Claude 与 Codex 协作交接
+# 文脉新生｜Claude 与 Codex 协作交接1
+
 
 @ChisaTocris 使用 Claude，@jiangziyong3-lgtm 使用 Codex。Claude 负责总体设计、接口、主线与最终合并。Codex 负责守城、烽火、修城、特效、测试和交叉审查。两位队员保留最终决定权。
 
