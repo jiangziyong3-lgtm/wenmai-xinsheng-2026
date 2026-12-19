@@ -1,0 +1,13 @@
+/.codex-model-router/
+/v1.2.12.77991*/
+.env
+.env.*
+*.zip
+*.rar
+*.exe
+*.dll
+*.pdb
+*.part*
+/bin/
+/obj/
+/v1.2.12.77991-*
