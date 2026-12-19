@@ -117,10 +117,14 @@ export async function checkFolder(dir, { mode, title, shots = null }) {
 
     // 控制台错误；加载失败的文件（只有包里本来就没有 favicon 时，浏览器自己去要的 /favicon.ico 不算）
     const noFavicon = !existsSync(join(dir, 'favicon.ico'));
-    const failedNow = () => b.failedLoads().filter(f => !f.canceled && !(noFavicon && /\/favicon\.ico(\?|$)/.test(f.url)));
+    // 双击打开（file://）时浏览器不许加载模块脚本：town/v1.js 是 type=module，被挡以后关城退回原来的守卒照常能玩。
+    // 这一条记作已知限制（tools/check.mjs 第 10 项同样处理），只放过 file:// 下的 v1.js，别的照样算。
+    const fileV1 = s => mode !== 'http' && /^file:\/\/\/.*\/town\/v1\.js(\?|$)/.test(s);
+    const failedNow = () => b.failedLoads().filter(f => !f.canceled && !(noFavicon && /\/favicon\.ico(\?|$)/.test(f.url)) && !fileV1(f.url));
     const problemsNow = () => {
       const gone = b.failedLoads().filter(f => noFavicon && /\/favicon\.ico(\?|$)/.test(f.url)).map(f => f.url);
-      return b.problems().filter(p => !gone.some(u => p.includes(u)));
+      return b.problems().filter(p => !gone.some(u => p.includes(u)))
+        .filter(p => !(mode !== 'http' && /^浏览器日志：Access to script at 'file:\/\/\/[^']*\/town\/v1\.js' from origin 'null' has been blocked by CORS policy/.test(p)));
     };
     const state = () => b.eval('SH.state()');
     const waitState = (s, timeout = 6000) => b.waitFor(`SH.state() === ${J(s)}`, { timeout, what: '状态变成 ' + s });
