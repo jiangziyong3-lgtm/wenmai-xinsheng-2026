@@ -1,14 +1,13 @@
-.codex-model-router/
+/.codex-model-router/
+/v1.2.12.77991*/
 .env
 .env.*
-node_modules/
-tools/.cache/
-
-# Local Blender installation, backups and runtime logs
-/tools/blender-*.*/
-/tools/blender.zip
-*.blend1
-__pycache__/
-*.pyc
-/tools/**/*.log
-/dist/居庸七日-Windows-x64.zip
+*.zip
+*.rar
+*.exe
+*.dll
+*.pdb
+*.part*
+/bin/
+/obj/
+/v1.2.12.77991-*

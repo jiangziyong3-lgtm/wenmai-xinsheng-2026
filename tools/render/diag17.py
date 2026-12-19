@@ -1,5 +1,0 @@
-﻿import bpy
-bpy.ops.wm.open_mainfile(filepath=r'D:\03_工程项目\261218比赛\town\characters\ming_guard.blend');o=bpy.data.objects['胸甲 · dark riveted vest'];d=bpy.context.evaluated_depsgraph_get()
-for i in [0,360,720]:
- a=o.evaluated_get(d).data.vertices[i];print('EI',i,tuple(round(x,3) for x in a.co),[(o.vertex_groups[g.group].name,round(g.weight,2)) for g in o.data.vertices[i].groups]);print('NEAR',[(j,tuple(round(x,3) for x in o.data.vertices[j].co),[(o.vertex_groups[g.group].name,round(g.weight,1),round(g.weight,1) if False else round(g.weight,2)) for g in o.data.vertices[j].groups]) for j in range(max(0,i-2),i+3)])
-print('VCOUNT',len(o.data.vertices));print('FIRST_VERTS_GEO',[(round(min(v.co[k] for v in o.data.vertices[:360]),3),round(max(v.co[k] for v in o.data.vertices[:360]),3)) for k in range(3)]);print('EVFIRST',[(round(min(v.co[k] for v in o.evaluated_get(d).data.vertices[:360]),3),round(max(v.co[k] for v in o.evaluated_get(d).data.vertices[:360]),3)) for k in range(3)]);print('RESTGROUPINDEX',sorted(set(o.vertex_groups[g.group].name for v in o.data.vertices[:360] for g in v.groups)))

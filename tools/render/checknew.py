@@ -1,2 +1,0 @@
-﻿import bpy
-bpy.ops.wm.open_mainfile(filepath=r'D:\03_工程项目\261218比赛\town\characters\ming_guard.blend');print('CHECK',[(o.name,len(o.data.vertices),len(o.data.polygons),[m.type for m in o.modifiers]) for o in bpy.data.objects if o.type=='MESH' and ('皱褶' in o.name or '红绗袖' in o.name or 'Body' in o.name)]);print('ARMS',[(a.name,tuple((b.name,tuple(round(x,3) for x in b.head_local)) for b in list(a.data.bones)[:3])) for a in bpy.data.objects if a.type=='ARMATURE'])

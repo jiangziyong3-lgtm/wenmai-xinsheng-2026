@@ -1,3 +1,0 @@
-﻿import bpy
-bpy.ops.wm.open_mainfile(filepath=r'D:\03_工程项目\261218比赛\tools\render\pristine.blend');a=next(o for o in bpy.data.objects if o.type=='ARMATURE');print('armworld',a.matrix_world);print('parented',[(o.name,o.parent.name if o.parent else None,tuple(o.location),tuple(o.rotation_euler),tuple(o.scale)) for o in bpy.context.scene.objects if o!=a][:8]);print('mods',[(o.name,len(o.modifiers)) for o in bpy.data.objects if o.type=='MESH'][:3]);print('camera',a.data.pose_position);print('BB',[(k,list(a.data.bones[k].head_local),list(a.data.bones[k].tail_local)) for k in ['root','foot.L']]);print('transform',a.location,a.rotation_euler,a.scale)
-

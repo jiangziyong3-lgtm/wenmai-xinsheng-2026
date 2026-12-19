@@ -1,3 +1,0 @@
-@echo off
-cd /d "%~dp0"
-node tools/play-v1.mjs

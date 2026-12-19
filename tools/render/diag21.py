@@ -1,2 +1,0 @@
-﻿import bpy
-bpy.ops.wm.open_mainfile(filepath=r'D:\03_工程项目\261218比赛\town\characters\ming_guard.blend');arm=next(o for o in bpy.data.objects if o.type=='ARMATURE');l=bpy.data.libraries.load(r'D:\03_工程项目\261218比赛\tools\render\fixed_probe.blend');print('LIBS',list(l.data.objects)[:5]);print('ARMOV',[(a.name,a.data.name,id(a.data),list(a.data.bones) and [(x.name,x.head_local[:]) for x in list(a.data.bones)[:4]]) for a in bpy.data.objects if a.type=='ARMATURE']);print('MODE',arm.data.pose_position)
