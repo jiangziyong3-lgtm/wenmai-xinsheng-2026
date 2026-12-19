@@ -357,7 +357,9 @@ async function runShell(b, site, url) {
       }; })()`);
     const t = ev.settle;
     check(s.nums === '3,5,2', '3 三个数显示 3、5、2', s.nums);
-    check(s.quote === t.historyQuote && s.ref === t.historyRef, '3 史书那一句（和出处）在', s);
+    // 出处和标题一样时，结算页不再写一遍（map/settle.js 第 224 行）
+    const wantRef = t.historyRef && t.historyRef !== t.historyTitle ? t.historyRef : null;
+    check(s.quote === t.historyQuote && (s.ref || null) === wantRef, '3 史书那一句在（出处和标题不一样时才另写一行）', s);
     check(s.vertical && s.rightToLeft, '3 那一句是竖排，从右往左一列一列', s);
     const lb = linesProblems(s.lines, wantLines(t, [['contacts', 3], ['pours', 5], ['saves', 2]]));
     check(lb.length === 0, `3 关城只发三个数：左边“${t.mineTitle}”是 4 行（三句加最后一行“${t.lastLine}”），数字单独放大`, { 问题: lb, 实际: s.lines });
@@ -609,7 +611,7 @@ async function runShell(b, site, url) {
   });
   await step('9 排版', async () => {
     await waitButtons(b);   // 都淡入完了再量
-    await sameLook(b, '结算页', { panel: 2, title: 2, small: 1, button: 2 });
+    await sameLook(b, '结算页', { title: 2, button: 2 });   // 题跋样式：没有面板；出处和标题一样时没有小字
     for (const [w, h] of [[1280, 720], [900, 600]]) {
       await b.resize(w, h);
       await sleep(150);
@@ -675,7 +677,7 @@ async function runFallback(b) {
       await waitState(b, 'settle');
       check(await nums(b) === '3,5,2', '后备 点“入关”进关城，打完到结算页（3、5、2）', await nums(b));
       await waitButtons(b);
-      await sameLook(b, '没有 theme.css 时的结算页', { panel: 2, title: 2, small: 1, button: 2 });
+      await sameLook(b, '没有 theme.css 时的结算页', { title: 2, button: 2 });
     });
   } finally {
     if (server) await server.close();
