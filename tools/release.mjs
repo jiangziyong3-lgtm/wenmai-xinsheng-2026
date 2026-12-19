@@ -1,5 +1,5 @@
 // =============================================================
-// 打一个能交的完整包：我们的外壳（当前工作区的 index.html、favicon.svg、map/、packs/）+ 队友的真关城（git 里 origin/codex 的 town/），
+// 打一个能交的完整包：我们的外壳（当前工作区的 index.html、favicon.svg、map/、packs/、quest/）+ 队友的真关城（git 里 origin/codex 的 town/），
 // 合到 Competition\存档\完整包_<北京时间>\（根目录就是 index.html，和网站上一样），用真关城从山河图走到结算、回到山河，
 // 打成同名的 .zip，再解压到临时文件夹、在解压出来的那份上再走一遍。仓库里的文件一个都不改，不提交、不 push。
 //
@@ -7,7 +7,7 @@
 //       --town-ref：关城用哪个提交，默认 origin/codex（先 git fetch origin codex 拿最新的；取不到就用本地已有的，并说明）
 //
 // 步骤：① git fetch origin codex
-//      ② 取外壳：index.html、favicon.svg（有就取）、map/、packs/（名字以 . 开头的、.mjs 脚本不带）
+//      ② 取外壳：index.html、favicon.svg（有就取）、map/、packs/、quest/（名字以 . 开头的、.mjs 脚本不带）
 //      ③ git archive 取 town/：下面 TOWN_EXCLUDE 里的不带；每个文件都和那个提交里的 blob 逐字节核对
 //      ④ 在包里（不是仓库里）重新生成事件包清单：node tools/pack.mjs --root <包>，再 --check
 //         （清单的 roots 里有 town，仓库里还没有 town/，所以仓库那份清单没算关城的文件）
@@ -140,7 +140,7 @@ async function main() {
     cpSync(join(REPO, top), join(pkg, top));
     shellFiles.push(top);
   }
-  for (const dir of ['map', 'packs']) {
+  for (const dir of ['map', 'packs', 'quest']) {   // quest/：整局框架，关城的 index.html 用 ../quest/ 加载
     if (!existsSync(join(REPO, dir))) { console.error('工作区里没有 ' + dir + '/'); return 1; }
     for (const rel of listFiles(join(REPO, dir))) {
       if (rel.split('/').some(s => s.startsWith('.')) || rel.endsWith('.mjs')) continue;

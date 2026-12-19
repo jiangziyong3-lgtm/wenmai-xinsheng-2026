@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 export const RESERVED_PORTS = new Set([3000, 3190, 3400, 3500, 3600, 3700]);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const TOP = new Set(['map', 'packs', 'town']);   // 除了 index.html，只给出这几个文件夹里的东西
+const TOP = new Set(['map', 'packs', 'quest', 'town']);   // 除了 index.html，只给出这几个文件夹里的东西（quest/ 是任务框架，12-19 加）
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',

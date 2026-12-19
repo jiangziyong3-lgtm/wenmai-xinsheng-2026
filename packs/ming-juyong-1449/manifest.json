@@ -7,6 +7,7 @@
   "entry": "town/index.html",
   "roots": [
     "packs/ming-juyong-1449",
+    "quest",
     "town/motion",
     "town/vendor",
     "town/index.html",
@@ -32,6 +33,9 @@
   "files": [
     {"path":"packs/ming-juyong-1449/SOURCES.md","bytes":3558,"sha256":"7c97213c2475a301451bd10dd525759cfa1cae22232685af3624ec1bedb44aff"},
     {"path":"packs/ming-juyong-1449/content.js","bytes":3195,"sha256":"0ba71d52298a59985b6979a96d7d8414d47c723ae7ccbeee731b92113864cac2"},
+    {"path":"quest/README.md","bytes":2898,"sha256":"e7f3f12b5f34522a9a9447fcdcddaa5d52096e374fd794cbb5ed1ca92719ba0a"},
+    {"path":"quest/runner.js","bytes":8772,"sha256":"fed62fc829913bff97c34263ec529667a1284d67a3dec2129c6b8bb95285c22f"},
+    {"path":"quest/tasks.js","bytes":8422,"sha256":"48f1385b1baa15224d0df123168772927182d49c9b830696bb5cf0ab76add3e4"},
     {"path":"town/anatomy.js","bytes":399970,"sha256":"f9c003d1f2143579eae36e3bb0299da12250de224cb89dc37f2518dd90d2accb"},
     {"path":"town/arch.js","bytes":2242,"sha256":"64f00cd94ba7e432b0d241629ae3af6b26edb013e8b3aa7c528194d7f6b2c5af"},
     {"path":"town/atlas.js","bytes":898362,"sha256":"6927b0f43c36a999ce592433a98d02f26c382020960ae029296229a4c89b75a5"},
@@ -40,7 +44,7 @@
     {"path":"town/guard-map.js","bytes":293747,"sha256":"e01df0c13f1862938afccae0aa1b199939d7b0920240a52244d4bed86bdb2633"},
     {"path":"town/guard.js","bytes":9319,"sha256":"a0434054079cacc6e0aed89ca5600e03c92be18c9528343779bbbeaf5feefb54"},
     {"path":"town/humans.js","bytes":6484,"sha256":"043153012a95baed746b68c38c1cf887a4b6cf18bc74b3ab6660b372982622ff"},
-    {"path":"town/index.html","bytes":1822,"sha256":"5df2162be05cab1a5a8cf3d046046e7e445461441bcd8ff854d82be05efb2875"},
+    {"path":"town/index.html","bytes":1905,"sha256":"fea5241bb60d5e535243c73f3e47b1fec7ce403636de55cdccd4e6e88964cece"},
     {"path":"town/motion/Sword And Shield Idle.fbx","bytes":308416,"sha256":"1bc36bec0e16ffa1cfcde61328d12d4193159e9e6fd753726cd932e2caa5700a"},
     {"path":"town/motion/Sword And Shield Run.fbx","bytes":176400,"sha256":"c974288718467a38352ccaa0c915d85b5770aee0f255e0d059be5eee08b83ea2"},
     {"path":"town/motion/Sword And Shield Walk.fbx","bytes":211728,"sha256":"0a0fd7baff70f6e60473ccdf26bf4ab0d04440f76588d7bd0823da84271170af"},
@@ -60,13 +64,13 @@
     {"path":"town/roster.js","bytes":2169,"sha256":"30ec3409b311d151394a85b6147dabd905cf01eca2ddd69ef06e7e65bdd72b01"},
     {"path":"town/scene.js","bytes":22673,"sha256":"a8c2a01599c36dc527166da2e33decfd43501c71ee031641c61b3f42fa5fa1e7"},
     {"path":"town/skins.js","bytes":1197103,"sha256":"1a62960fbb265077a4e6bc04cf663b2342655fa0eef6e6e3d2173be6f9ff1fd7"},
-    {"path":"town/town.js","bytes":24144,"sha256":"94852d9e9c98beef98bbf20077c06243a067bf40948b3af35e110aaf88413c9c"},
+    {"path":"town/town.js","bytes":28934,"sha256":"f93cf85d8c28cb2a840fadb9a9d0d781404c95dc33682009f2dc28ba4921425c"},
     {"path":"town/v1.js","bytes":7650,"sha256":"373a6a7446b2b2a6b3254df5af271ef457d1904d026e3c7e8f8c4f3ab6bc746a"},
     {"path":"town/valley.js","bytes":26542,"sha256":"d7a37217c2b9e116cfc2477b26b43a18e451b5489b0b326c8a1a2e5658c00c61"},
     {"path":"town/vendor/GLTFLoader.js","bytes":130886,"sha256":"38bfeea590e2d524c6b1e2ee06ac355306e082572d3645ff6994dc66ddd7e6f3"},
     {"path":"town/vendor/LICENSE","bytes":1081,"sha256":"852e0e8699169bf9f6fdc6bda3e682d078dcbc738b5d33e74df594721bff271d"},
     {"path":"town/vendor/three.min.js","bytes":669884,"sha256":"170c6789f43217c96b3170f4b42fafe135de7f7cd48497a4218f9757ee1d49fa"}
   ],
-  "totalBytes": 13844420,
-  "generated": "2026-12-18T21:56:35Z"
+  "totalBytes": 13869385,
+  "generated": "2026-12-19T01:39:40Z"
 }

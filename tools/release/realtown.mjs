@@ -12,7 +12,7 @@
 //   → 山河图出来（SH.ready）→ 点“定位可玩事件”→ 事件卡滑进来 → 点“入关”→ 真关城的 iframe 加载出来，
 //   WebGL 真的画出了东西（读回几个像素，不是一片同色）→（shots 给了就截“进城”图）
 //   → 在关城里和两个人说话、打一桶水泼在要攻的墙段上（用关城自己的 request / interact）
-//   → 用关城自己的 advance() 把钟拨到 30:00 → 父页收到 finishEvent、显示结算页、三个数和关城里的一样
+//   → 用关城自己的 Quest.jump('结尾') 跳到结尾那一段（12-19 起整局由 quest/ 推进）→ 父页收到 finishEvent、显示结算页、三个数和关城里的一样
 //   →（截“结算”图）→ 点“回到山河”回到地图；从头到尾外壳和关城都没有控制台错误、没有加载失败的文件。
 // =============================================================
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -219,26 +219,18 @@ export async function checkFolder(dir, { mode, title, shots = null }) {
     }
     if (!townOk) return finish();
 
-    // ---- 4 在关城里玩一点，再把钟拨到 30:00 ----
+    // ---- 4 在关城里玩一点，再直接跳到“结尾”那一段 ----
+    // 12-19 起整局由 quest/runner.js 按段推进（倒计时到 0 是整局重来，不再是拨钟到 30:00 结束），和 tools/check.mjs 第 10 项一样用 Quest.jump('结尾')
     const v = await b.evalIn(TOWN, `(() => {
       const r = { did: [] };
       try { request(people[0]); closeBox(); request(people[1]); closeBox(); r.did.push('和两个人说了话'); } catch (e) { r.talk = String(e); }
-      try {
-        advance(1020.5 - t);   // 拨到守城开始（17:00 多一点）
-        if (phase === 2) {
-          Object.assign(p, well); interact();                          // 井边汲水
-          Object.assign(p, { x: bays[attack()], y: 390 }); interact();  // 泼在这一波要攻的那段墙上
-          advance(17);                                                   // 云梯落下的那一刻，墙已经结冰
-          r.did.push('打了一桶水泼在要攻的墙段上');
-        }
-      } catch (e) { r.fight = String(e); }
-      try { advance(1800 - t); } catch (e) { r.advance = String(e); }
-      return Object.assign(r, { contacts: seen.size, pours: pours, saves: saves, phase: phase, clock: t,
+      try { r.jumped = typeof Quest === 'object' && Quest.jump('结尾'); if (r.jumped) r.did.push('跳到结尾'); } catch (e) { r.jump = String(e); }
+      return Object.assign(r, { contacts: seen.size, pours: pours, saves: saves,
         origin: location.origin, selfOrigin: self.origin, protocol: location.protocol });
     })()`);
-    info(`关城里：${v.did.join('、') || '没玩成'}；钟 ${v.clock}，阶段 ${v.phase}；相识 ${v.contacts}、送水 ${v.pours}、护墙 ${v.saves}`
-      + (v.talk || v.fight ? `（出错：${v.talk || ''} ${v.fight || ''}）` : ''));
-    check(!v.advance && v.phase === 5 && v.clock === 1800, '4 用关城自己的 advance() 把钟拨到 30:00（阶段 5“七日之后”）', v);
+    info(`关城里：${v.did.join('、') || '没玩成'}；相识 ${v.contacts}、送水 ${v.pours}、护墙 ${v.saves}`
+      + (v.talk || v.jump ? `（出错：${v.talk || ''} ${v.jump || ''}）` : ''));
+    check(v.jumped === true && !v.jump, '4 用关城自己的 Quest.jump("结尾") 跳到结尾那一段', v);
 
     // ---- 5 结算 ----
     let got = true;

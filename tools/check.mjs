@@ -2,7 +2,7 @@
 // 外壳的自测。不出声、不弹窗口；全在临时文件夹和 127.0.0.1 的随机端口上做，不改仓库里的任何文件。
 //
 //   node tools/check.mjs [--town <真的 town 文件夹>] [--fallback]
-//       把 index.html、map/、packs/ 复制到临时文件夹，town/ 用 tools/fixtures/stub-town/（假关城），
+//       把 index.html、map/、packs/、quest/ 复制到临时文件夹，town/ 用 tools/fixtures/stub-town/（假关城），
 //       用 file://（双击打开的情况）和本机同源小网站（tools/serve.mjs）各跑一遍第 1–7、9 项（任务书“自测”一节的编号），
 //       再核对一次事件包清单（第 8 项，和打开方式无关，只跑一次）。
 //       真地图屏另有几项：点时间轴右端的“定位可玩事件”、点“史料”开关史料面板；
@@ -74,6 +74,8 @@ function makeSite(townDir, { withB = true } = {}) {
   cpSync(join(REPO, 'index.html'), join(dir, 'index.html'));
   cpSync(join(REPO, 'map'), join(dir, 'map'), { recursive: true, filter: keep });
   cpSync(join(REPO, 'packs'), join(dir, 'packs'), { recursive: true, filter: keep });
+  // 整局框架（关城的 index.html 用 ../quest/ 加载）
+  if (existsSync(join(REPO, 'quest'))) cpSync(join(REPO, 'quest'), join(dir, 'quest'), { recursive: true, filter: keep });
   cpSync(townDir, join(dir, 'town'), { recursive: true, filter: src => !basename(src).startsWith('.') });
   return dir;
 }
@@ -961,10 +963,11 @@ async function runRealTown(b, site, url) {
   const has = await b.evalIn('town/index.html', `(() => { let r = false; try { r = !!renderer; } catch (e) {} return { advance: typeof advance, renderer: r }; })()`);
   if (has.advance !== 'function') return check(false, '10 关城里有 advance(dt)', has);
   if (!has.renderer) return skip('10 真的关城的结算', '关城里的 WebGL 渲染器没有建起来');
+  // 整局由 quest/runner.js 推进（倒计时到 0 是整局重来，不再是拨钟到 30:00 结束）：说两句话以后直接跳到“结尾”那一段
   const v = await b.evalIn('town/index.html', `(() => {
     try { request(people[0]); closeBox(); request(people[1]); closeBox(); } catch (e) {}
-    advance(1800 - t);
-    return { contacts: seen.size, pours: pours, saves: saves, phase: phase, origin: location.origin, selfOrigin: self.origin }; })()`);
+    const jumped = typeof Quest === 'object' && Quest.jump('结尾');
+    return { jumped: jumped, contacts: seen.size, pours: pours, saves: saves, phase: phase, origin: location.origin, selfOrigin: self.origin }; })()`);
   info(`关城里：相识 ${v.contacts}、送水 ${v.pours}、护墙 ${v.saves}（先在关城里和两个人说了话）`);
   let got = true;
   try { await waitState(b, 'settle', 8000); } catch { got = false; }
@@ -972,7 +975,7 @@ async function runRealTown(b, site, url) {
     let hint = '';
     if (v.origin === 'file://' && v.selfOrigin === 'null') hint = '原因多半是：关城用 location.origin 当 postMessage 的目标；file:// 下 location.origin 是 "file://"，'
       + '浏览器把消息丢了。town.js 里写成 location.protocol === "file:" ? "*" : location.origin（或者 self.origin === "null" ? "*" : location.origin）就行。';
-    check(false, '10 advance(1800 - t) 以后父页收到 finishEvent、显示结算页', `8 秒还没到结算页（状态 ${await b.eval('SH.state()')}）。${hint}`);
+    check(false, '10 Quest.jump("结尾") 以后父页收到 finishEvent、显示结算页', `8 秒还没到结算页（状态 ${await b.eval('SH.state()')}，跳到结尾：${v.jumped}）。${hint}`);
   } else {
     const n = await nums(b);
     check(n === `${v.contacts},${v.pours},${v.saves}`, `10 结算页的三个数（${n}）等于关城里的 seen.size、pours、saves`, { 结算页: n, 关城: v });
